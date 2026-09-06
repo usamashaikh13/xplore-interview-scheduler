@@ -64,7 +64,8 @@ export const api = {
   me: () => request<User>('/api/v1/auth/me'),
   interviewers: () => request<User[]>('/api/v1/auth/interviewers'),
 
-  listCandidates: () => request<Candidate[]>('/api/v1/candidates'),
+  listCandidates: (all = false) =>
+    request<Candidate[]>(`/api/v1/candidates${all ? '?all=true' : ''}`),
   createCandidate: (payload: Record<string, unknown>) =>
     request<Candidate>('/api/v1/candidates', { method: 'POST', body: JSON.stringify(payload) }),
   updateCandidate: (id: string, payload: Record<string, unknown>) =>

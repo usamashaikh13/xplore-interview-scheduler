@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { useToast } from '../../components/Toast'
@@ -9,15 +9,21 @@ interface Props {
   interviews: Interview[]
   availableSlots: Slot[]
   onChanged: () => void
+  initialFilter?: string
 }
 
 type Action =
   | { kind: 'cancel'; interview: Interview }
   | { kind: 'reschedule'; interview: Interview }
 
-export function InterviewsTab({ interviews, availableSlots, onChanged }: Props) {
+export function InterviewsTab({ interviews, availableSlots, onChanged, initialFilter }: Props) {
   const toast = useToast()
-  const [filter, setFilter] = useState('ALL')
+  const [filter, setFilter] = useState(initialFilter ?? 'ALL')
+
+  // Re-apply when a stat card jumps here again while the tab is already active.
+  useEffect(() => {
+    if (initialFilter) setFilter(initialFilter)
+  }, [initialFilter])
   const [action, setAction] = useState<Action | null>(null)
   const [targetSlot, setTargetSlot] = useState('')
   const [reason, setReason] = useState('')

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { StripItem } from '../components/StripItem'
 import { useToast } from '../components/Toast'
 import type {
   AiStatus, AuditEntry, Candidate, Dashboard, Interview, OutboxEventView, Slot, WaitlistEntry,
@@ -29,6 +30,12 @@ export default function HrDashboard() {
   const { user, logout } = useAuth()
   const toast = useToast()
   const [tab, setTab] = useState<TabId>('match')
+  const [interviewsFilter, setInterviewsFilter] = useState<string>('ALL')
+
+  const jumpTo = useCallback((target: TabId, filter?: string) => {
+    if (filter) setInterviewsFilter(filter)
+    setTab(target)
+  }, [])
 
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [interviews, setInterviews] = useState<Interview[]>([])
@@ -101,12 +108,42 @@ export default function HrDashboard() {
 
       {dashboard && (
         <div className="strip">
-          <StripItem label="Candidates" value={dashboard.totalCandidates} />
-          <StripItem label="Scheduled" value={dashboard.interviewsScheduled} />
-          <StripItem label="Open slots" value={dashboard.slotsAvailable} />
-          <StripItem label="Utilization" value={`${dashboard.slotUtilizationPct}%`} />
-          <StripItem label="Next 7 days" value={dashboard.upcomingNext7Days} />
-          <StripItem label="Waiting" value={waitlist.length} />
+          <StripItem
+            label="Candidates"
+            value={dashboard.totalCandidates}
+            onClick={() => jumpTo('candidates')}
+            title="View the candidate pipeline"
+          />
+          <StripItem
+            label="Scheduled"
+            value={dashboard.interviewsScheduled}
+            onClick={() => jumpTo('interviews', 'SCHEDULED')}
+            title="View scheduled interviews"
+          />
+          <StripItem
+            label="Open slots"
+            value={dashboard.slotsAvailable}
+            onClick={() => jumpTo('match')}
+            title="Find and book open slots"
+          />
+          <StripItem
+            label="Utilization"
+            value={`${dashboard.slotUtilizationPct}%`}
+            onClick={() => jumpTo('analytics')}
+            title="View slot utilization analytics"
+          />
+          <StripItem
+            label="Next 7 days"
+            value={dashboard.upcomingNext7Days}
+            onClick={() => jumpTo('interviews', 'SCHEDULED')}
+            title="View the upcoming interview schedule"
+          />
+          <StripItem
+            label="Waiting"
+            value={waitlist.length}
+            onClick={() => jumpTo('waitlist')}
+            title="View the waitlist"
+          />
         </div>
       )}
 
@@ -126,7 +163,12 @@ export default function HrDashboard() {
         {tab === 'match' && <MatchTab candidates={candidates} onBooked={refreshAll} />}
         {tab === 'candidates' && <CandidatesTab candidates={candidates} onChanged={refreshAll} />}
         {tab === 'interviews' && (
-          <InterviewsTab interviews={interviews} availableSlots={slots} onChanged={refreshAll} />
+          <InterviewsTab
+            interviews={interviews}
+            availableSlots={slots}
+            onChanged={refreshAll}
+            initialFilter={interviewsFilter}
+          />
         )}
         {tab === 'waitlist' && (
           <WaitlistTab candidates={candidates} waitlist={waitlist} onChanged={refreshAll} />
@@ -135,15 +177,6 @@ export default function HrDashboard() {
         {tab === 'copilot' && <CopilotTab aiStatus={aiStatus} onBooked={refreshAll} />}
         {tab === 'events' && <EventsTab events={events} audit={audit} onRefresh={loadEvents} />}
       </main>
-    </div>
-  )
-}
-
-function StripItem({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="strip-item">
-      <strong>{value}</strong>
-      <span>{label}</span>
     </div>
   )
 }

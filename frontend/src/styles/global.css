@@ -176,6 +176,19 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
 }
 .strip-item strong { font-size: 20px; }
 .strip-item span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.strip-item-clickable {
+  cursor: pointer;
+  background: none;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.strip-item-clickable:hover {
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+.strip-item-clickable:active { transform: translateY(0); }
+.strip-item-clickable:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 /* ---------- pills & tags ---------- */
 

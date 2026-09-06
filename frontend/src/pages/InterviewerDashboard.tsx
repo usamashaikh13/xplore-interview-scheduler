@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { api } from '../api/client'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { StripItem } from '../components/StripItem'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 import type { Feedback, GeneratedQuestions, Interview, Recommendation, Slot } from '../types'
@@ -30,6 +31,14 @@ export default function InterviewerDashboard() {
 
   const [questions, setQuestions] = useState<GeneratedQuestions | null>(null)
   const [generating, setGenerating] = useState<string | null>(null)
+
+  const scorecardsDueRef = useRef<HTMLElement>(null)
+  const upcomingRef = useRef<HTMLElement>(null)
+  const slotsRef = useRef<HTMLElement>(null)
+
+  const scrollTo = (ref: RefObject<HTMLElement | null>) => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const load = useCallback(async () => {
     try {
@@ -163,10 +172,30 @@ export default function InterviewerDashboard() {
       </header>
 
       <div className="strip">
-        <StripItem label="Slots published" value={slots.length} />
-        <StripItem label="Open" value={slots.filter((s) => s.status === 'AVAILABLE').length} />
-        <StripItem label="Upcoming" value={upcoming.length} />
-        <StripItem label="Scorecards due" value={awaitingScorecard.length} />
+        <StripItem
+          label="Slots published"
+          value={slots.length}
+          onClick={() => scrollTo(slotsRef)}
+          title="View all your published slots"
+        />
+        <StripItem
+          label="Open"
+          value={slots.filter((s) => s.status === 'AVAILABLE').length}
+          onClick={() => scrollTo(slotsRef)}
+          title="View open (unbooked) slots"
+        />
+        <StripItem
+          label="Upcoming"
+          value={upcoming.length}
+          onClick={() => scrollTo(upcomingRef)}
+          title="View upcoming interviews"
+        />
+        <StripItem
+          label="Scorecards due"
+          value={awaitingScorecard.length}
+          onClick={awaitingScorecard.length > 0 ? () => scrollTo(scorecardsDueRef) : undefined}
+          title="View interviews awaiting a scorecard"
+        />
         <StripItem label="Scorecards filed" value={feedback.length} />
       </div>
 
@@ -194,7 +223,7 @@ export default function InterviewerDashboard() {
         </section>
 
         {awaitingScorecard.length > 0 && (
-          <section className="card card-attention">
+          <section className="card card-attention" ref={scorecardsDueRef}>
             <h3>Scorecards due ({awaitingScorecard.length})</h3>
             <div className="match-list">
               {awaitingScorecard.map((interview) => (
@@ -219,7 +248,7 @@ export default function InterviewerDashboard() {
           </section>
         )}
 
-        <section className="card">
+        <section className="card" ref={upcomingRef}>
           <h3>Upcoming interviews ({upcoming.length})</h3>
           {upcoming.length === 0 && <p className="empty">Nothing scheduled yet.</p>}
           <div className="match-list">
@@ -279,7 +308,7 @@ export default function InterviewerDashboard() {
           </section>
         )}
 
-        <section className="card">
+        <section className="card" ref={slotsRef}>
           <h3>My slots ({slots.length})</h3>
           <div className="match-list">
             {slots.map((slot) => (
@@ -378,15 +407,6 @@ export default function InterviewerDashboard() {
           </div>
         )}
       </ConfirmDialog>
-    </div>
-  )
-}
-
-function StripItem({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="strip-item">
-      <strong>{value}</strong>
-      <span>{label}</span>
     </div>
   )
 }

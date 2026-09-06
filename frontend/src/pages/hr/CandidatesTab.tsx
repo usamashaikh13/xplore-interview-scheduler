@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { useToast } from '../../components/Toast'
 import type { Candidate, CandidateSummary, ParsedResume } from '../../types'
 import { STAGE_ORDER, prettify } from '../../utils/format'
@@ -8,6 +9,8 @@ interface Props {
   candidates: Candidate[]
   onChanged: () => void
 }
+
+type ViewFilter = 'ACTIVE' | 'HIRED' | 'REJECTED' | 'ALL'
 
 const BLANK = {
   fullName: '',
@@ -30,6 +33,48 @@ export function CandidatesTab({ candidates, onChanged }: Props) {
 
   const [summaries, setSummaries] = useState<Record<string, CandidateSummary>>({})
   const [summarizing, setSummarizing] = useState<string | null>(null)
+
+  // Active candidates come from the parent (already loaded). Hired / Rejected /
+  // All views need the full roster, fetched lazily and cached until something changes.
+  const [view, setView] = useState<ViewFilter>('ACTIVE')
+  const [everyone, setEveryone] = useState<Candidate[] | null>(null)
+  const [loadingEveryone, setLoadingEveryone] = useState(false)
+
+  const [hiring, setHiring] = useState<Candidate | null>(null)
+  const [markingHired, setMarkingHired] = useState(false)
+
+  useEffect(() => {
+    if (view === 'ACTIVE' || everyone !== null) return
+    setLoadingEveryone(true)
+    api
+      .listCandidates(true)
+      .then(setEveryone)
+      .catch((err) => toast.error('Could not load candidates', (err as Error).message))
+      .finally(() => setLoadingEveryone(false))
+  }, [view, everyone, toast])
+
+  const displayed = useMemo(() => {
+    if (view === 'ACTIVE') return candidates
+    const source = everyone ?? []
+    if (view === 'ALL') return source
+    return source.filter((c) => c.status === view)
+  }, [view, candidates, everyone])
+
+  const markHired = async () => {
+    if (!hiring) return
+    setMarkingHired(true)
+    try {
+      await api.updateCandidate(hiring.id, { status: 'HIRED', stage: 'HIRED' })
+      toast.success(`🎉 ${hiring.fullName} marked as hired`, 'They now count in Analytics → Hiring funnel.')
+      setHiring(null)
+      setEveryone(null) // invalidate the cached "all" list so it refetches with the new status
+      onChanged()
+    } catch (err) {
+      toast.error('Could not mark as hired', (err as Error).message)
+    } finally {
+      setMarkingHired(false)
+    }
+  }
 
   const create = async () => {
     setSaving(true)
@@ -176,9 +221,24 @@ export function CandidatesTab({ candidates, onChanged }: Props) {
       </section>
 
       <section className="card">
-        <h3>Pipeline ({candidates.length})</h3>
+        <div className="row space-between">
+          <h3>Pipeline ({displayed.length})</h3>
+          <label className="inline">
+            View
+            <select value={view} onChange={(e) => setView(e.target.value as ViewFilter)}>
+              <option value="ACTIVE">Active</option>
+              <option value="HIRED">Hired</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="ALL">All</option>
+            </select>
+          </label>
+        </div>
+        {view !== 'ACTIVE' && loadingEveryone && <p className="empty">Loading…</p>}
+        {view !== 'ACTIVE' && !loadingEveryone && displayed.length === 0 && (
+          <p className="empty">No {prettify(view).toLowerCase()} candidates yet.</p>
+        )}
         <div className="candidate-list">
-          {candidates.map((candidate) => {
+          {displayed.map((candidate) => {
             const summary = summaries[candidate.id]
             const stageIndex = STAGE_ORDER.indexOf(candidate.stage as (typeof STAGE_ORDER)[number])
             return (
@@ -232,12 +292,39 @@ export function CandidatesTab({ candidates, onChanged }: Props) {
                   >
                     {summarizing === candidate.id ? 'Summarizing…' : 'AI summary'}
                   </button>
+                  {candidate.status === 'ACTIVE' && (
+                    <button className="btn-primary" onClick={() => setHiring(candidate)}>
+                      Mark as hired
+                    </button>
+                  )}
                 </div>
               </article>
             )
           })}
         </div>
       </section>
+
+      <ConfirmDialog
+        open={hiring !== null}
+        title="Mark this candidate as hired?"
+        confirmLabel="Mark as hired"
+        busy={markingHired}
+        onCancel={() => setHiring(null)}
+        onConfirm={markHired}
+      >
+        {hiring && (
+          <>
+            <p>
+              <strong>{hiring.fullName}</strong> will move to the <strong>Hired</strong> stage and
+              leave the active pipeline.
+            </p>
+            <p className="small muted">
+              They'll still be counted in Analytics → Hiring funnel, and you can find them again
+              under View → Hired.
+            </p>
+          </>
+        )}
+      </ConfirmDialog>
     </div>
   )
 }
