@@ -273,9 +273,6 @@ export function CandidatesTab({ onChanged }: Props) {
                 <div className="candidate-main">
                   <div className="match-head">
                     <strong>{candidate.fullName}</strong>
-                    {candidate.status !== candidate.stage && (
-                      <span className={`pill status-cand-${candidate.status}`}>{prettify(candidate.status)}</span>
-                    )}
                     <span className={`pill stage-${candidate.stage}`}>{prettify(candidate.stage)}</span>
                     <span className="pill">{candidate.yearsExperience}y</span>
                     {candidate.hasResume && <span className="pill pill-ok">resume</span>}

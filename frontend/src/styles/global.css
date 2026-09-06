@@ -225,11 +225,6 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
 .stage-OFFER, .stage-HIRED { color: var(--ok); }
 .stage-REJECTED { color: var(--bad); }
 
-.status-cand-ACTIVE { color: var(--brand); }
-.status-cand-HIRED { color: var(--ok); border-color: rgba(47, 191, 113, 0.4); }
-.status-cand-REJECTED { color: var(--bad); }
-.status-cand-WITHDRAWN { color: var(--muted); }
-
 .rounds-note { margin-top: 6px; }
 
 .tag {
