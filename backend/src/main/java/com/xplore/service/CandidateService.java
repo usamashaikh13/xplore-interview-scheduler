@@ -7,7 +7,9 @@ import com.xplore.dto.CandidateDtos.*;
 import com.xplore.exception.BusinessRuleException;
 import com.xplore.exception.ResourceNotFoundException;
 import com.xplore.repository.CandidateRepository;
+import com.xplore.repository.InterviewFeedbackRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,7 +26,16 @@ import java.util.stream.Collectors;
 public class CandidateService {
 
     private final CandidateRepository candidateRepository;
+    private final InterviewFeedbackRepository feedbackRepository;
     private final Mapper mapper;
+
+    /**
+     * Hiring gate: a candidate needs at least this many completed interview
+     * rounds (a filed scorecard = a completed round) before HR can mark them
+     * hired. Override with MIN_ROUNDS_FOR_HIRE.
+     */
+    @Value("${xplore.candidate.min-rounds-for-hire:2}")
+    private int minRoundsForHire;
 
     @Transactional
     public CandidateResponse create(CreateCandidateRequest request) {
@@ -43,12 +54,24 @@ public class CandidateService {
                 .status(CandidateStatus.ACTIVE)
                 .stage(CandidateStage.APPLIED)
                 .build();
-        return mapper.toCandidateResponse(candidateRepository.saveAndFlush(c));
+        return toResponse(candidateRepository.saveAndFlush(c));
     }
 
     @Transactional
     public CandidateResponse update(UUID id, UpdateCandidateRequest request) {
         Candidate c = getEntity(id);
+
+        boolean attemptingHire = c.getStatus() != CandidateStatus.HIRED
+                && (request.getStatus() == CandidateStatus.HIRED || request.getStage() == CandidateStage.HIRED);
+        if (attemptingHire) {
+            int completed = completedRounds(id);
+            if (completed < minRoundsForHire) {
+                throw new BusinessRuleException(
+                        "Cannot mark as hired yet — %d of %d required interview rounds completed."
+                                .formatted(completed, minRoundsForHire));
+            }
+        }
+
         if (request.getFullName() != null) c.setFullName(request.getFullName().trim());
         if (request.getPhone() != null) c.setPhone(request.getPhone());
         if (request.getSkills() != null) c.setSkills(lower(request.getSkills()));
@@ -57,7 +80,7 @@ public class CandidateService {
         if (request.getStage() != null) c.setStage(request.getStage());
         if (request.getTargetRole() != null) c.setTargetRole(request.getTargetRole());
         if (request.getNotes() != null) c.setNotes(request.getNotes());
-        return mapper.toCandidateResponse(candidateRepository.saveAndFlush(c));
+        return toResponse(candidateRepository.saveAndFlush(c));
     }
 
     /** Moves the funnel forward without ever moving it backwards. */
@@ -74,20 +97,20 @@ public class CandidateService {
 
     @Transactional(readOnly = true)
     public CandidateResponse get(UUID id) {
-        return mapper.toCandidateResponse(getEntity(id));
+        return toResponse(getEntity(id));
     }
 
     @Transactional(readOnly = true)
     public List<CandidateResponse> listActive() {
         return candidateRepository.findByStatus(CandidateStatus.ACTIVE).stream()
-                .map(mapper::toCandidateResponse)
+                .map(this::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<CandidateResponse> listAll() {
         return candidateRepository.findAll().stream()
-                .map(mapper::toCandidateResponse)
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -97,7 +120,7 @@ public class CandidateService {
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0), Math.min(Math.max(size, 1), 200), Sort.by("createdAt").descending());
         return candidateRepository.findByStatus(CandidateStatus.ACTIVE, pageRequest)
-                .map(mapper::toCandidateResponse);
+                .map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -108,6 +131,21 @@ public class CandidateService {
     public Candidate getEntity(UUID id) {
         return candidateRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Candidate not found: " + id));
+    }
+
+    /** A filed scorecard is treated as one completed interview round. */
+    private int completedRounds(UUID candidateId) {
+        return feedbackRepository.findByCandidateId(candidateId).size();
+    }
+
+    private CandidateResponse toResponse(Candidate c) {
+        CandidateResponse r = mapper.toCandidateResponse(c);
+        int completed = completedRounds(c.getId());
+        r.setCompletedRounds(completed);
+        r.setMinRoundsForHire(minRoundsForHire);
+        r.setRemainingRoundsForHire(Math.max(0, minRoundsForHire - completed));
+        r.setEligibleForHire(c.getStatus() == CandidateStatus.HIRED || completed >= minRoundsForHire);
+        return r;
     }
 
     private static HashSet<String> lower(java.util.Set<String> input) {

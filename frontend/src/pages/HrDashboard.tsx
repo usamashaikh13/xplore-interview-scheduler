@@ -10,6 +10,7 @@ import { AnalyticsTab } from './hr/AnalyticsTab'
 import { CandidatesTab } from './hr/CandidatesTab'
 import { CopilotTab } from './hr/CopilotTab'
 import { EventsTab } from './hr/EventsTab'
+import { HiredTab } from './hr/HiredTab'
 import { InterviewsTab } from './hr/InterviewsTab'
 import { MatchTab } from './hr/MatchTab'
 import { WaitlistTab } from './hr/WaitlistTab'
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'candidates', label: 'Candidates' },
   { id: 'interviews', label: 'Interviews' },
   { id: 'waitlist', label: 'Waitlist' },
+  { id: 'hired', label: 'Hired' },
   { id: 'analytics', label: 'Analytics' },
   { id: 'copilot', label: 'AI copilot' },
   { id: 'events', label: 'Events & audit' },
@@ -161,7 +163,7 @@ export default function HrDashboard() {
 
       <main>
         {tab === 'match' && <MatchTab candidates={candidates} onBooked={refreshAll} />}
-        {tab === 'candidates' && <CandidatesTab candidates={candidates} onChanged={refreshAll} />}
+        {tab === 'candidates' && <CandidatesTab onChanged={refreshAll} />}
         {tab === 'interviews' && (
           <InterviewsTab
             interviews={interviews}
@@ -173,6 +175,7 @@ export default function HrDashboard() {
         {tab === 'waitlist' && (
           <WaitlistTab candidates={candidates} waitlist={waitlist} onChanged={refreshAll} />
         )}
+        {tab === 'hired' && <HiredTab />}
         {tab === 'analytics' && <AnalyticsTab dashboard={dashboard} />}
         {tab === 'copilot' && <CopilotTab aiStatus={aiStatus} onBooked={refreshAll} />}
         {tab === 'events' && <EventsTab events={events} audit={audit} onRefresh={loadEvents} />}

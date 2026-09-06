@@ -112,6 +112,7 @@ input:focus, select:focus, textarea:focus {
 
 button {
   font: inherit;
+  color: inherit;
   cursor: pointer;
   border-radius: 8px;
   padding: 9px 14px;
@@ -223,6 +224,13 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
 .stage-TECHNICAL, .stage-SYSTEM_DESIGN, .stage-HIRING_MANAGER { color: var(--brand); }
 .stage-OFFER, .stage-HIRED { color: var(--ok); }
 .stage-REJECTED { color: var(--bad); }
+
+.status-cand-ACTIVE { color: var(--brand); }
+.status-cand-HIRED { color: var(--ok); border-color: rgba(47, 191, 113, 0.4); }
+.status-cand-REJECTED { color: var(--bad); }
+.status-cand-WITHDRAWN { color: var(--muted); }
+
+.rounds-note { margin-top: 6px; }
 
 .tag {
   background: rgba(147, 160, 190, 0.14);
@@ -502,4 +510,13 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
+}
+.wake-note {
+  background: rgba(79, 124, 255, 0.12);
+  border: 1px solid rgba(79, 124, 255, 0.35);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  margin-top: -4px;
 }

@@ -39,6 +39,11 @@ export interface Candidate {
   hasResume: boolean
   notes?: string
   createdAt: string
+  /** Interview rounds with a filed scorecard — the hiring-eligibility gate. */
+  completedRounds: number
+  minRoundsForHire: number
+  remainingRoundsForHire: number
+  eligibleForHire: boolean
 }
 
 export interface Slot {

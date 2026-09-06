@@ -63,5 +63,11 @@ public final class CandidateDtos {
         private boolean hasResume;
         private String notes;
         private Instant createdAt;
+
+        /** Hiring-eligibility bookkeeping — see CandidateService.MIN rounds gate. */
+        private int completedRounds;
+        private int minRoundsForHire;
+        private int remainingRoundsForHire;
+        private boolean eligibleForHire;
     }
 }
