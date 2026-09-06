@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: xplore-backend-config
+data:
+  SPRING_PROFILES_ACTIVE: "docker"
+  KAFKA_ENABLED: "true"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  DB_URL: "jdbc:postgresql://postgres:5432/xplore"
+  OUTBOX_POLL_MS: "2000"
+  RATE_LIMIT_RPM: "600"
+  AI_PROVIDER: "heuristic"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xplore-backend
+  labels: { app: xplore-backend }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: xplore-backend }
+  template:
+    metadata:
+      labels: { app: xplore-backend }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8080"
+    spec:
+      # Graceful shutdown lets in-flight bookings commit before the pod exits.
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: backend
+          image: xplore/backend:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: xplore-backend-config }
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: xplore-secrets, key: db-user }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: xplore-secrets, key: db-password }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: xplore-secrets, key: jwt-secret }
+            - name: AI_API_KEY
+              valueFrom:
+                secretKeyRef: { name: xplore-secrets, key: ai-api-key, optional: true }
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits: { cpu: "1000m", memory: "1Gi" }
+          startupProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: xplore-backend
+spec:
+  selector: { app: xplore-backend }
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: xplore-backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: xplore-backend
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: xplore-backend
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: xplore-backend }

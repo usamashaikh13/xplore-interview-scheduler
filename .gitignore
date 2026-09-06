@@ -1,0 +1,35 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+
+# Backend
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# Env / secrets — never commit these
+.env
+.env.*
+!.env.example
+**/application-local.yml
+**/secrets/
+
+# Logs & coverage
+*.log
+coverage/
+.nyc_output/
+
+# Misc
+*.jar
+!**/src/**/*.jar
+tmp/
+.cache/
