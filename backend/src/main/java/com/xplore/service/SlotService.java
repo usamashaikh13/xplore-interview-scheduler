@@ -204,14 +204,14 @@ public class SlotService {
      * HR/screening need People Ops skills, not the candidate's Java stack.
      * Technical rounds keep matching on the candidate's skills.
      */
-    private static Set<String> querySkillsForRound(InterviewRound round, Set<String> candidateSkills) {
+    static Set<String> querySkillsForRound(InterviewRound round, Set<String> candidateSkills) {
         return switch (round) {
             case HR_ROUND, SCREENING -> HR_PANEL_SKILLS;
             case TECHNICAL, SYSTEM_DESIGN, HIRING_MANAGER -> candidateSkills;
         };
     }
 
-    private static boolean eligibleForRound(User interviewer, InterviewRound round) {
+    static boolean eligibleForRound(User interviewer, InterviewRound round) {
         boolean hrPanel = isHrPanel(interviewer);
         return switch (round) {
             case HR_ROUND, SCREENING -> hrPanel;

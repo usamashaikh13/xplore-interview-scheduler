@@ -109,11 +109,17 @@ public class InterviewService {
 
         User interviewer = slot.getInterviewer();
         if (enforceFit) {
+            InterviewRound panelRound = round != null ? round : InterviewRound.TECHNICAL;
+            if (!SlotService.eligibleForRound(interviewer, panelRound)) {
+                throw new BusinessRuleException(
+                        "This interviewer is not on the panel for " + panelRound.name().replace('_', ' '));
+            }
             Set<String> candidateSkills = candidate.getSkills().stream()
                     .map(SkillGraph::normalize).collect(Collectors.toSet());
             Set<String> interviewerSkills = interviewer.getSkills().stream()
                     .map(SkillGraph::normalize).collect(Collectors.toSet());
-            if (Collections.disjoint(candidateSkills, interviewerSkills)) {
+            Set<String> requiredSkills = SlotService.querySkillsForRound(panelRound, candidateSkills);
+            if (Collections.disjoint(requiredSkills, interviewerSkills)) {
                 throw new BusinessRuleException(
                         "No skill overlap between candidate and interviewer — pick a better match");
             }
