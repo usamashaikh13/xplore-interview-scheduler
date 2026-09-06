@@ -6,6 +6,13 @@ import type {
 
 const TOKEN_KEY = 'xplore_token'
 
+/** Empty in dev (Vite proxy). Set VITE_API_URL in production (e.g. Render backend). */
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+
+function apiUrl(path: string) {
+  return `${API_BASE}${path}`
+}
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY)
 }
@@ -23,7 +30,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
-  const res = await fetch(path, { ...options, headers })
+  const res = await fetch(apiUrl(path), { ...options, headers })
   if (!res.ok) {
     let detail = res.statusText
     try {
@@ -100,9 +107,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ newSlotId, reason }),
     }),
-  calendarUrl: (id: string) => `/api/v1/interviews/${id}/calendar.ics`,
+  calendarUrl: (id: string) => apiUrl(`/api/v1/interviews/${id}/calendar.ics`),
   downloadCalendar: async (id: string) => {
-    const res = await fetch(`/api/v1/interviews/${id}/calendar.ics`, {
+    const res = await fetch(apiUrl(`/api/v1/interviews/${id}/calendar.ics`), {
       headers: { Authorization: `Bearer ${getToken()}` },
     })
     if (!res.ok) throw new Error('Could not generate the calendar invite')

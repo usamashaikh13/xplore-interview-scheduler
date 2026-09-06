@@ -33,7 +33,7 @@ spring:
       ack-mode: record
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   error:
     include-message: always
   shutdown: graceful
@@ -113,6 +113,22 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+xplore:
+  kafka:
+    enabled: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: render
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
 xplore:
   kafka:
     enabled: false

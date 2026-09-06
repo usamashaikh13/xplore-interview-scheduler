@@ -1,0 +1,45 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# Deploy: Dashboard → New → Blueprint → connect this repo
+
+databases:
+  - name: xplore-db
+    databaseName: xplore
+    user: xplore
+    plan: free
+
+services:
+  - type: web
+    name: xplore-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: render
+      - key: KAFKA_ENABLED
+        value: "false"
+      - key: CORS_ORIGINS
+        value: https://xplore-interview-scheduler.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        fromDatabase:
+          name: xplore-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: xplore-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: xplore-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: xplore-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: xplore-db
+          property: password

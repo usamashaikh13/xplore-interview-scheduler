@@ -212,6 +212,20 @@ Copy [`.env.example`](./.env.example) when wiring Docker / CI.
 
 ---
 
+## Deploy (Vercel + Render)
+
+**Yes — but only the frontend on Vercel.** Spring Boot, Postgres, and Kafka need a separate host (Render, Railway, Fly.io).
+
+Full guide: [`DEPLOY.md`](./DEPLOY.md)
+
+| Service | Host | Notes |
+|---|---|---|
+| React UI | **Vercel** | Root dir `frontend`, set `VITE_API_URL` |
+| Spring Boot API | **Render** | Docker or JAR, `KAFKA_ENABLED=false` |
+| Postgres | **Render** | Managed database |
+
+---
+
 ## Production notes
 
 - Prefer **Flyway** over `ddl-auto=update`
