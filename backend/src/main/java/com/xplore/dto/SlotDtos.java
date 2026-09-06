@@ -1,5 +1,6 @@
 package com.xplore.dto;
 
+import com.xplore.domain.InterviewRound;
 import com.xplore.domain.SlotStatus;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Future;
@@ -50,6 +51,8 @@ public final class SlotDtos {
         private Integer minSkillOverlap = 1;
         /** If true, interviewer experience must be >= candidate experience. */
         private Boolean requireExperienceMatch = true;
+        /** Which panel to search. HR/screening hide engineering interviewers. */
+        private InterviewRound round = InterviewRound.TECHNICAL;
     }
 
     @Data

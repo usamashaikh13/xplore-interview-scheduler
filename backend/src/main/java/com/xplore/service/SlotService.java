@@ -130,9 +130,12 @@ public class SlotService {
                 .toList();
     }
 
+    private static final Set<String> HR_PANEL_SKILLS = Set.of(
+            "hr", "recruiting", "recruiter", "people", "culture", "compensation", "behavioral", "talent", "hrbp");
+
     /**
      * Ranks available slots for a candidate on exact skill overlap, semantic
-     * adjacency and seniority fit.
+     * adjacency and seniority fit — scoped to the panel for the selected round.
      */
     @Transactional(readOnly = true)
     public List<MatchedSlotResponse> matchSlots(MatchSlotsRequest request) {
@@ -144,12 +147,14 @@ public class SlotService {
             throw new BusinessRuleException("'to' must be after 'from'");
         }
 
+        InterviewRound round = request.getRound() != null ? request.getRound() : InterviewRound.TECHNICAL;
         int minOverlap = request.getMinSkillOverlap() != null ? request.getMinSkillOverlap() : 1;
         boolean requireExp = request.getRequireExperienceMatch() == null || request.getRequireExperienceMatch();
 
         Set<String> candidateSkills = candidate.getSkills().stream()
                 .map(SkillGraph::normalize)
                 .collect(Collectors.toSet());
+        Set<String> querySkills = querySkillsForRound(round, candidateSkills);
 
         List<InterviewSlot> slots = slotRepository.findAvailableInRange(
                 request.getFrom(), request.getTo(), requireExp ? candidate.getYearsExperience() : 0);
@@ -157,11 +162,15 @@ public class SlotService {
         List<MatchedSlotResponse> matches = new ArrayList<>();
         for (InterviewSlot slot : slots) {
             User interviewer = slot.getInterviewer();
+            if (!eligibleForRound(interviewer, round)) {
+                continue;
+            }
+
             Set<String> interviewerSkills = interviewer.getSkills().stream()
                     .map(SkillGraph::normalize)
                     .collect(Collectors.toSet());
 
-            Set<String> overlap = new LinkedHashSet<>(candidateSkills);
+            Set<String> overlap = new LinkedHashSet<>(querySkills);
             overlap.retainAll(interviewerSkills);
             if (overlap.size() < minOverlap) {
                 continue;
@@ -172,7 +181,7 @@ public class SlotService {
                 continue;
             }
 
-            double coverage = skillGraph.coverage(candidateSkills, interviewerSkills);
+            double coverage = skillGraph.coverage(querySkills, interviewerSkills);
             double score = overlap.size() * 10.0
                     + coverage * 8.0
                     + Math.min(interviewer.getYearsExperience() - candidate.getYearsExperience(), 10) * 0.5;
@@ -189,6 +198,36 @@ public class SlotService {
 
         matches.sort(Comparator.comparingDouble(MatchedSlotResponse::getMatchScore).reversed());
         return matches;
+    }
+
+    /**
+     * HR/screening need People Ops skills, not the candidate's Java stack.
+     * Technical rounds keep matching on the candidate's skills.
+     */
+    private static Set<String> querySkillsForRound(InterviewRound round, Set<String> candidateSkills) {
+        return switch (round) {
+            case HR_ROUND, SCREENING -> HR_PANEL_SKILLS;
+            case TECHNICAL, SYSTEM_DESIGN, HIRING_MANAGER -> candidateSkills;
+        };
+    }
+
+    private static boolean eligibleForRound(User interviewer, InterviewRound round) {
+        boolean hrPanel = isHrPanel(interviewer);
+        return switch (round) {
+            case HR_ROUND, SCREENING -> hrPanel;
+            case TECHNICAL, SYSTEM_DESIGN -> !hrPanel;
+            case HIRING_MANAGER -> !hrPanel && interviewer.getYearsExperience() >= 8;
+        };
+    }
+
+    private static boolean isHrPanel(User interviewer) {
+        String dept = interviewer.getDepartment() == null ? "" : interviewer.getDepartment().toLowerCase(Locale.ROOT);
+        if (dept.contains("people") || dept.contains("hr") || dept.contains("recruit") || dept.contains("human")) {
+            return true;
+        }
+        return interviewer.getSkills().stream()
+                .map(SkillGraph::normalize)
+                .anyMatch(HR_PANEL_SKILLS::contains);
     }
 
     public InterviewSlot getSlot(UUID id) {

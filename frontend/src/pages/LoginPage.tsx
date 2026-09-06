@@ -10,6 +10,7 @@ const DEMO_USERS = [
   { label: 'Interviewer — alice@xplore.com (java, kafka, spring)', email: 'alice@xplore.com' },
   { label: 'Interviewer — bob@xplore.com (react, typescript)', email: 'bob@xplore.com' },
   { label: 'Interviewer — carol@xplore.com (python, ml)', email: 'carol@xplore.com' },
+  { label: 'Interviewer — dana@xplore.com (HR / People Ops)', email: 'dana@xplore.com' },
 ]
 
 export default function LoginPage() {

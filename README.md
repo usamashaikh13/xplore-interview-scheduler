@@ -126,6 +126,7 @@ Password for all: **`Password123!`**
 | `alice@xplore.com` | Interviewer | Java, Spring, Kafka, System Design |
 | `bob@xplore.com` | Interviewer | React, TypeScript, Node |
 | `carol@xplore.com` | Interviewer | Python, ML, Data |
+| `dana@xplore.com` | Interviewer | HR, recruiting, People Ops |
 
 Optional seed script (after login works):
 

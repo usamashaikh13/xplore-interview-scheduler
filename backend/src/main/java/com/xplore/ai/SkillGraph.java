@@ -23,7 +23,9 @@ public class SkillGraph {
             Set.of("data", "sql", "etl", "spark", "airflow", "warehouse", "dbt", "analytics"),
             Set.of("system design", "architecture", "microservices", "scalability", "distributed systems", "ddd"),
             Set.of("devops", "kubernetes", "docker", "terraform", "aws", "gcp", "azure", "ci/cd", "sre"),
-            Set.of("postgres", "postgresql", "mysql", "database", "redis", "mongodb", "cassandra")
+            Set.of("postgres", "postgresql", "mysql", "database", "redis", "mongodb", "cassandra"),
+            Set.of("hr", "recruiting", "recruiter", "people", "culture", "compensation",
+                    "behavioral", "talent", "hrbp")
     );
 
     private static final double EXACT = 1.0;

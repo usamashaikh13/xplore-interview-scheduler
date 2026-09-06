@@ -41,12 +41,18 @@ export function MatchTab({ candidates, onBooked }: Props) {
           to: new Date(to).toISOString(),
           minSkillOverlap: minOverlap,
           requireExperienceMatch: requireExperience,
+          round,
         })
         setMatches(result)
         setSearched(true)
         if (announce) {
           if (result.length === 0) {
-            toast.info('No matching slots', 'Widen the date range or lower the skill overlap.')
+            toast.info(
+              'No matching slots',
+              round === 'HR_ROUND' || round === 'SCREENING'
+                ? 'No People Ops interviewer has an open slot in this window. Sign in as dana@xplore.com and publish availability.'
+                : 'Widen the date range or lower the skill overlap.',
+            )
           } else {
             toast.success(`${result.length} matching slot${result.length === 1 ? '' : 's'}`)
           }
@@ -57,15 +63,15 @@ export function MatchTab({ candidates, onBooked }: Props) {
         setLoading(false)
       }
     },
-    [candidateId, from, to, minOverlap, requireExperience, toast],
+    [candidateId, from, to, minOverlap, requireExperience, round, toast],
   )
 
-  // Clear stale results when the candidate changes.
+  // Clear stale results when the candidate or round changes.
   useEffect(() => {
     setMatches([])
     setSearched(false)
     setExplanations({})
-  }, [candidateId])
+  }, [candidateId, round])
 
   const explain = async (match: MatchedSlot) => {
     setExplaining(match.slot.id)
@@ -109,8 +115,8 @@ export function MatchTab({ candidates, onBooked }: Props) {
       <section className="card">
         <h3>Find interviewer availability</h3>
         <p className="muted">
-          Slots are ranked by exact skill overlap, semantic coverage and seniority fit. One
-          interview books exactly one slot.
+          Slots are ranked for the selected round. HR and screening only show People Ops
+          interviewers; technical rounds hide them. One interview books exactly one slot.
         </p>
         <div className="grid-4">
           <label>
