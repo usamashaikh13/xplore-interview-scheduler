@@ -1619,3 +1619,69 @@ button:active:not(:disabled) { transform: translateY(0); }
     align-items: flex-start;
   }
 }
+
+
+/* ---------- internal dashboard UI enhancements ---------- */
+
+.topbar {
+  align-items: center;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 28px -22px rgba(21, 24, 29, 0.16);
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-left p {
+  margin: 2px 0 0;
+}
+
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.tabs {
+  background: #EFECE5;
+  padding: 4px;
+  border-radius: 14px;
+  gap: 4px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #666666;
+}
+
+.tab:hover:not(.tab-active) {
+  color: #0A0A0A;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.tab-active {
+  background: #FFFFFF;
+  color: #0A0A0A;
+  box-shadow: 0 2px 8px rgba(21, 24, 29, 0.08);
+}
+
+.grid-4 select,
+.grid-4 input {
+  height: 40px;
+}

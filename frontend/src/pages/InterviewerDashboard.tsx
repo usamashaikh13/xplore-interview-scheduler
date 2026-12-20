@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { StripItem } from '../components/StripItem'
@@ -160,11 +161,19 @@ export default function InterviewerDashboard() {
   return (
     <div className="page">
       <header className="topbar">
-        <div>
-          <h1>Xplore · Interviewer</h1>
-          <p className="muted">
-            {user?.fullName} · {user?.skills?.join(', ')} · {user?.yearsExperience}y
-          </p>
+        <div className="topbar-left">
+          <Link to="/" className="ed-brand" title="Back to Xplore home">
+            <span className="ed-brand-mark" aria-hidden="true">X</span>
+          </Link>
+          <div>
+            <div className="row wrap">
+              <h1>Interviewer Portal</h1>
+              <span className="pill pill-ok">{user?.yearsExperience}y exp</span>
+            </div>
+            <p className="muted small">
+              {user?.fullName} · {user?.skills?.join(', ')}
+            </p>
+          </div>
         </div>
         <div className="row">
           <button className="btn-secondary" onClick={load}>

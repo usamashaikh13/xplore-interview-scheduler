@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 /** After this many seconds we assume it's a Render free-tier cold start, not just a slow network. */
@@ -58,8 +58,17 @@ export default function LoginPage() {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <h1>Xplore</h1>
-        <p className="muted">Event-driven interview scheduling with AI assistance.</p>
+        <div className="login-brand-row">
+          <Link to="/" className="ed-brand">
+            <span className="ed-brand-mark" aria-hidden="true">X</span>
+            <span className="ed-brand-word">xplore</span>
+          </Link>
+          <Link to="/" className="ed-text-link small">
+            ← Home
+          </Link>
+        </div>
+        <h1>Welcome back</h1>
+        <p className="muted">Sign in to coordinate interviews, panels, and scorecards.</p>
 
         <form onSubmit={onSubmit}>
           <label>

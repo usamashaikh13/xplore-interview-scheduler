@@ -126,7 +126,7 @@ export function MatchTab({ candidates, onBooked, onJumpWaitlist }: Props) {
               <option value="">Select a candidate…</option>
               {candidates.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.fullName} — {c.yearsExperience}y — {c.skills.join(', ')}
+                  {c.fullName} ({c.yearsExperience}y · {c.skills.slice(0, 3).join(', ')}{c.skills.length > 3 ? '…' : ''})
                 </option>
               ))}
             </select>

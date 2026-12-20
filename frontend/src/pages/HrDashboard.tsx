@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { StripItem } from '../components/StripItem'
@@ -91,12 +92,19 @@ export default function HrDashboard() {
   return (
     <div className="page">
       <header className="topbar">
-        <div>
-          <h1>Xplore · HR console</h1>
-          <p className="muted">
-            {user?.fullName} · {user?.email}
-            {aiStatus && <span className="pill pill-ai">AI: {aiStatus.activeProvider}</span>}
-          </p>
+        <div className="topbar-left">
+          <Link to="/" className="ed-brand" title="Back to Xplore home">
+            <span className="ed-brand-mark" aria-hidden="true">X</span>
+          </Link>
+          <div>
+            <div className="row wrap">
+              <h1>HR Console</h1>
+              {aiStatus && <span className="pill pill-ai">AI: {aiStatus.activeProvider}</span>}
+            </div>
+            <p className="muted small">
+              {user?.fullName} · {user?.email}
+            </p>
+          </div>
         </div>
         <div className="row">
           <button className="btn-secondary" onClick={refreshAll}>
