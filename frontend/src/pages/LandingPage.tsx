@@ -129,31 +129,38 @@ export default function LandingPage() {
         <section className="ed-hero">
           <div className="ed-wrap ed-hero-grid">
             <div className="ed-hero-copy">
-              <p className="ed-kicker">FOR HIRING COORDINATORS &amp; ENGINEERING PANELS</p>
-              <h1>
-                Interview loops, scheduled with <em>human</em> precision.
+              <p className="ed-kicker ed-in" style={{ animationDelay: '0ms' }}>
+                FOR HIRING COORDINATORS &amp; ENGINEERING PANELS
+              </p>
+              <h1 className="ed-in" style={{ animationDelay: '80ms' }}>
+                Interview loops,
+                <br />
+                <span>scheduled with precision.</span>
               </h1>
-              <p className="ed-lead">
+              <p className="ed-lead ed-in" style={{ animationDelay: '160ms' }}>
                 Most scheduling tools treat a principal engineer and a recruiter like identical
                 calendar blocks. Xplore routes every round by skill graph, locks slots atomically,
                 and backfills cancellations before anyone notices.
               </p>
-              <div className="ed-actions">
-                <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn ed-pill-lime">
-                  {user ? 'Go to dashboard →' : 'Try the live workspace →'}
+              <div className="ed-actions ed-in" style={{ animationDelay: '240ms' }}>
+                <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn ed-pill-emerald">
+                  {user ? 'Go to dashboard' : 'Try the live workspace'}
+                  <svg className="ed-arr" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </Link>
                 <a href="#workflow" className="ed-pill-btn ed-pill-ghost">
                   See how a loop runs
                 </a>
               </div>
-              <div className="ed-meta-row">
-                <span>Spring Boot · Supabase Postgres</span>
-                <span>Idempotent booking</span>
-                <span>RFC-5545 .ics invites</span>
+              <div className="ed-meta-row ed-in" style={{ animationDelay: '320ms' }}>
+                <span>✓ Spring Boot · Supabase Postgres</span>
+                <span>✓ Idempotent booking</span>
+                <span>✓ RFC-5545 .ics invites</span>
               </div>
             </div>
 
-            <div className="ed-board" aria-label="Interactive round matcher preview">
+            <div className="ed-board ed-in" style={{ animationDelay: '200ms' }} aria-label="Interactive round matcher preview">
               <div className="ed-board-bar">
                 <span className="ed-mono">LIVE_DISPATCH / ROUND_SWITCHER</span>
                 <div className="ed-round-tabs" role="tablist" aria-label="Preview interview round">
@@ -172,7 +179,7 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="ed-board-body">
+              <div key={activeRound} className="ed-board-body ed-swap">
                 <div className="ed-slot-pair">
                   <div>
                     <span className="ed-label">CANDIDATE</span>
@@ -311,8 +318,11 @@ export default function LandingPage() {
                 <span className="ed-mono">pw: Password123!</span>
               </div>
             </div>
-            <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn ed-pill-lime ed-pill-xl">
-              {user ? 'Open workspace →' : 'Sign in to Xplore →'}
+            <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn ed-pill-emerald ed-pill-xl">
+              {user ? 'Open workspace' : 'Sign in to Xplore'}
+              <svg className="ed-arr" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </Link>
           </div>
         </section>
