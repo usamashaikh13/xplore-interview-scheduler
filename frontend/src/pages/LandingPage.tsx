@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -90,6 +90,27 @@ export default function LandingPage() {
   const demo = ROUND_DEMOS[activeRound]
   const dashboardPath = user?.role === 'INTERVIEWER' ? '/interviewer' : '/hr'
 
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('.ed-reveal'))
+    if (!('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.add('is-visible'))
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+            io.unobserve(entry.target)
+          }
+        }
+      },
+      { threshold: 0.14, rootMargin: '0px 0px -40px 0px' },
+    )
+    els.forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [])
+
   return (
     <div className="ed">
       <header className="ed-nav">
@@ -162,7 +183,10 @@ export default function LandingPage() {
 
             <div className="ed-board ed-in" style={{ animationDelay: '200ms' }} aria-label="Interactive round matcher preview">
               <div className="ed-board-bar">
-                <span className="ed-mono">LIVE_DISPATCH / ROUND_SWITCHER</span>
+                <span className="ed-mono ed-live-badge">
+                  <span className="ed-live-dot" aria-hidden="true" />
+                  LIVE_DISPATCH / ROUND_SWITCHER
+                </span>
                 <div className="ed-round-tabs" role="tablist" aria-label="Preview interview round">
                   {(['screening', 'technical', 'system'] as RoundKey[]).map((key) => (
                     <button
@@ -218,13 +242,13 @@ export default function LandingPage() {
 
         <section id="architecture" className="ed-bento-sec">
           <div className="ed-wrap">
-            <div className="ed-sec-intro">
+            <div className="ed-sec-intro ed-reveal">
               <span className="ed-mono">01 / SYSTEM DESIGN</span>
               <h2>Built around the messy parts of hiring.</h2>
             </div>
 
             <div className="ed-bento">
-              <article className="ed-tile ed-tile-wide">
+              <article className="ed-tile ed-tile-wide ed-reveal" style={{ transitionDelay: '60ms' }}>
                 <div className="ed-tile-head">
                   <span className="ed-mono">WAITLIST_ENGINE</span>
                   <span className="ed-tag-lime">Auto-backfill</span>
@@ -253,7 +277,7 @@ export default function LandingPage() {
                 </div>
               </article>
 
-              <article className="ed-tile">
+              <article className="ed-tile ed-reveal" style={{ transitionDelay: '160ms' }}>
                 <div className="ed-tile-head">
                   <span className="ed-mono">AI_COPILOT</span>
                 </div>
@@ -265,7 +289,7 @@ export default function LandingPage() {
                 </p>
               </article>
 
-              <article className="ed-tile">
+              <article className="ed-tile ed-reveal" style={{ transitionDelay: '260ms' }}>
                 <div className="ed-tile-head">
                   <span className="ed-mono">OUTBOX_LOG</span>
                 </div>
@@ -282,14 +306,18 @@ export default function LandingPage() {
 
         <section id="workflow" className="ed-paper">
           <div className="ed-wrap">
-            <div className="ed-paper-head">
+            <div className="ed-paper-head ed-reveal">
               <span className="ed-mono">02 / THE TIMETABLE</span>
               <h2>Four quiet guarantees from first screen to offer.</h2>
             </div>
 
             <div className="ed-timetable">
-              {TIMETABLE.map((row) => (
-                <div key={row.code} className="ed-tt-row">
+              {TIMETABLE.map((row, idx) => (
+                <div
+                  key={row.code}
+                  className="ed-tt-row ed-reveal"
+                  style={{ transitionDelay: `${idx * 80}ms` }}
+                >
                   <span className="ed-mono ed-tt-code">{row.code}</span>
                   <span className="ed-tt-phase">{row.phase}</span>
                   <div className="ed-tt-content">
@@ -303,7 +331,7 @@ export default function LandingPage() {
         </section>
 
         <section id="access" className="ed-demo-sec">
-          <div className="ed-wrap ed-demo-inner">
+          <div className="ed-wrap ed-demo-inner ed-reveal">
             <div>
               <span className="ed-mono">03 / LIVE ENVIRONMENT</span>
               <h2>Step into the console with pre-seeded teams.</h2>
