@@ -42,7 +42,7 @@ export default function LoginPage() {
     setError('')
     try {
       await login(withEmail, password)
-      navigate('/')
+      navigate('/hr')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
