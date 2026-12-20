@@ -196,6 +196,7 @@ export function InterviewsTab({ interviews, availableSlots, onChanged, initialFi
         title="Move to a different slot"
         confirmLabel="Reschedule"
         busy={busy}
+        confirmDisabled={!targetSlot}
         onCancel={close}
         onConfirm={runReschedule}
       >

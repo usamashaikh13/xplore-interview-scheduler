@@ -68,14 +68,18 @@ public class AnalyticsService {
             load.setInterviewerId(interviewer.getId());
             load.setName(interviewer.getFullName());
             load.setYearsExperience(interviewer.getYearsExperience());
-            long published = slotRepository.countByInterviewerId(interviewer.getId());
-            long bookedForThem = interviewRepository.countScheduledForInterviewer(interviewer.getId());
-            load.setSlotsPublished(published);
+            long totalForInterviewer = slotRepository.countByInterviewerId(interviewer.getId());
+            long cancelledForInterviewer = slotRepository.countByInterviewerIdAndStatus(
+                    interviewer.getId(), SlotStatus.CANCELLED);
+            long usableForInterviewer = Math.max(0, totalForInterviewer - cancelledForInterviewer);
+            long bookedForThem = slotRepository.countByInterviewerIdAndStatus(
+                    interviewer.getId(), SlotStatus.BOOKED);
+            load.setSlotsPublished(usableForInterviewer);
             load.setInterviewsBooked(bookedForThem);
             load.setFeedbackSubmitted(feedbackRepository.countByInterviewer(interviewer.getId()));
             Double avg = feedbackRepository.averageRatingByInterviewer(interviewer.getId());
             load.setAverageRatingGiven(avg == null ? null : round1(avg));
-            load.setUtilizationPct(published == 0 ? 0 : round1(bookedForThem * 100.0 / published));
+            load.setUtilizationPct(usableForInterviewer == 0 ? 0 : round1(bookedForThem * 100.0 / usableForInterviewer));
             loads.add(load);
         }
         loads.sort(Comparator.comparingDouble(DashboardResponse.InterviewerLoad::getUtilizationPct).reversed());

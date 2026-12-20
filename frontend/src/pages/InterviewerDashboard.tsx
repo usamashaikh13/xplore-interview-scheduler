@@ -20,6 +20,7 @@ export default function InterviewerDashboard() {
   const [start, setStart] = useState(() => toLocalInputValue(new Date(Date.now() + 864e5)))
   const [end, setEnd] = useState(() => toLocalInputValue(new Date(Date.now() + 864e5 + 36e5)))
   const [publishing, setPublishing] = useState(false)
+  const [publishingBulk, setPublishingBulk] = useState(false)
 
   const [scorecardFor, setScorecardFor] = useState<Interview | null>(null)
   const [rating, setRating] = useState(4)
@@ -69,7 +70,7 @@ export default function InterviewerDashboard() {
   }
 
   const publishWeek = async () => {
-    setPublishing(true)
+    setPublishingBulk(true)
     try {
       // Five weekday mornings starting tomorrow — the common case in one click.
       const batch = Array.from({ length: 5 }, (_, day) => {
@@ -79,12 +80,16 @@ export default function InterviewerDashboard() {
         return { startTime: s.toISOString(), endTime: e.toISOString() }
       })
       const created = await api.createSlotsBulk(batch)
-      toast.success(`Published ${created.length} slots`, 'Weekday mornings for the coming week.')
+      if (created.length === 0) {
+        toast.info('All weekday morning slots already published', 'No duplicate slots were created.')
+      } else {
+        toast.success(`Published ${created.length} slot(s)`, 'Weekday mornings for the coming week.')
+      }
       await load()
     } catch (err) {
       toast.error('Bulk publish failed', (err as Error).message)
     } finally {
-      setPublishing(false)
+      setPublishingBulk(false)
     }
   }
 
@@ -213,11 +218,11 @@ export default function InterviewerDashboard() {
             </label>
           </div>
           <div className="row">
-            <button className="btn-primary" onClick={publish} disabled={publishing}>
+            <button className="btn-primary" onClick={publish} disabled={publishing || publishingBulk}>
               {publishing ? 'Publishing…' : 'Publish slot'}
             </button>
-            <button className="btn-secondary" onClick={publishWeek} disabled={publishing}>
-              Publish weekday mornings
+            <button className="btn-secondary" onClick={publishWeek} disabled={publishing || publishingBulk}>
+              {publishingBulk ? 'Publishing week…' : 'Publish weekday mornings'}
             </button>
           </div>
         </section>
@@ -330,6 +335,26 @@ export default function InterviewerDashboard() {
             ))}
           </div>
         </section>
+
+        <section className="card">
+          <h3>Filed scorecards ({feedback.length})</h3>
+          {feedback.length === 0 && <p className="empty">No scorecards filed yet.</p>}
+          <div className="match-list">
+            {feedback.map((f) => (
+              <article key={f.id} className="match-row">
+                <div className="match-main">
+                  <div className="match-head">
+                    <strong>{f.candidateName}</strong>
+                    <span className="pill">{prettify(f.recommendation)}</span>
+                    <span className="pill pill-score">{f.overallRating}/5</span>
+                  </div>
+                  {f.strengths && <div className="small">Strengths: {f.strengths}</div>}
+                  {f.concerns && <div className="small muted">Concerns: {f.concerns}</div>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       </main>
 
       <ConfirmDialog
@@ -337,6 +362,7 @@ export default function InterviewerDashboard() {
         title={scorecardFor ? `Scorecard · ${scorecardFor.candidateName}` : 'Scorecard'}
         confirmLabel="Submit scorecard"
         busy={submitting}
+        confirmDisabled={!strengths.trim() && !concerns.trim() && Object.keys(skillRatings).length === 0}
         onCancel={() => setScorecardFor(null)}
         onConfirm={submitScorecard}
       >

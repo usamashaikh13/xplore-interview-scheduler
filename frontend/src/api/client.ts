@@ -32,10 +32,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const res = await fetch(apiUrl(path), { ...options, headers })
   if (!res.ok) {
+    if (res.status === 401 && path !== '/api/v1/auth/login' && path !== '/api/v1/auth/register') {
+      setToken(null)
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
     let detail = res.statusText
     try {
       const body = await res.json()
-      detail = body.detail || body.message || JSON.stringify(body.errors || body)
+      if (body.errors && typeof body.errors === 'object' && Object.keys(body.errors).length > 0) {
+        detail = Object.entries(body.errors)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(' · ')
+      } else {
+        detail = body.detail || body.message || JSON.stringify(body)
+      }
     } catch {
       /* ignore */
     }

@@ -10,9 +10,9 @@ interface Props {
 }
 
 const EXAMPLES = [
-  'Book Priya with a Kafka expert next week',
-  'Find a system design interviewer for Rahul in 3 days',
-  'Who can interview Ananya on react this week?',
+  'Book Priya with a Kafka expert this week',
+  'Book Priya for screening this week',
+  'Find a system design interviewer for Priya in 14 days',
 ]
 
 export function CopilotTab({ aiStatus, onBooked }: Props) {
@@ -37,6 +37,8 @@ export function CopilotTab({ aiStatus, onBooked }: Props) {
           )}`,
         )
         onBooked()
+      } else if (!response.candidateId) {
+        toast.info('Candidate not identified', response.message)
       } else if (response.proposedSlots.length === 0) {
         toast.info('No slots matched', response.message)
       } else {

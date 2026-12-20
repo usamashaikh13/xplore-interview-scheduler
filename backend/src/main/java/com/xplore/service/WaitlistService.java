@@ -33,7 +33,7 @@ public class WaitlistService {
     public WaitlistResponse add(UserPrincipal principal, AddWaitlistRequest request) {
         Candidate candidate = candidateService.getEntity(request.getCandidateId());
         if (!request.getWindowEnd().isAfter(request.getWindowStart())) {
-            throw new BusinessRuleException("windowEnd must be after windowStart");
+            throw new IllegalArgumentException("windowEnd must be after windowStart");
         }
         if (repository.existsByCandidateIdAndActiveTrue(candidate.getId())) {
             throw new BusinessRuleException("Candidate is already on the waitlist");

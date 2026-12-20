@@ -9,6 +9,7 @@ import com.xplore.exception.ResourceNotFoundException;
 import com.xplore.repository.CandidateRepository;
 import com.xplore.repository.InterviewFeedbackRepository;
 import com.xplore.repository.InterviewSlotRepository;
+import com.xplore.service.SlotService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,9 @@ public class AiService {
 
     private static final Pattern YEARS = Pattern.compile("(\\d{1,2})\\+?\\s*(?:years|yrs|year)");
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.]+");
+    private static final Pattern PHONE = Pattern.compile("(?:\\+?\\d{1,3}[\\s.-]?)?(?:\\(?\\d{3}\\)?[\\s.-]?)\\d{3}[\\s.-]?\\d{4}");
+    private static final Pattern ROLE_LINE = Pattern.compile(
+            "(?i)^(?:role|target\\s*role|title|position)?\\s*:?\\s*([A-Za-z][A-Za-z0-9\\s/&+-]{2,50}(?:Engineer|Developer|Architect|Manager|Lead|Designer|Analyst|Recruiter|Scientist|Specialist))$");
 
     public AiStatusResponse status() {
         AiStatusResponse r = new AiStatusResponse();
@@ -135,6 +139,21 @@ public class AiService {
             email = em.group();
         }
 
+        String phone = null;
+        Matcher pm = PHONE.matcher(text);
+        if (pm.find()) {
+            phone = pm.group().trim();
+        }
+
+        String targetRole = null;
+        for (String line : text.lines().map(String::trim).filter(l -> !l.isEmpty()).toList()) {
+            Matcher rm = ROLE_LINE.matcher(line);
+            if (rm.matches()) {
+                targetRole = rm.group(1).trim();
+                break;
+            }
+        }
+
         String firstLine = text.lines()
                 .map(String::trim)
                 .filter(l -> !l.isEmpty())
@@ -144,6 +163,8 @@ public class AiService {
         ParsedResumeResponse r = new ParsedResumeResponse();
         r.setFullName(firstLine != null && firstLine.length() <= 60 ? firstLine : null);
         r.setEmail(email);
+        r.setPhone(phone);
+        r.setTargetRole(targetRole);
         r.setSkills(skills);
         r.setYearsExperience(years);
         r.setSeniority(seniorityFor(years));
@@ -198,16 +219,21 @@ public class AiService {
         Set<String> candidateSkills = normalizeAll(candidate.getSkills());
         Set<String> interviewerSkills = normalizeAll(interviewer.getSkills());
 
-        Set<String> exact = new LinkedHashSet<>(candidateSkills);
+        boolean hrPanelMatch = SlotService.isHrPanel(interviewer);
+        Set<String> querySkills = hrPanelMatch ? interviewerSkills : candidateSkills;
+
+        Set<String> exact = new LinkedHashSet<>(querySkills);
         exact.retainAll(interviewerSkills);
 
-        List<String> adjacent = skillGraph.adjacentMatches(candidateSkills, interviewerSkills);
+        List<String> adjacent = hrPanelMatch ? List.of() : skillGraph.adjacentMatches(candidateSkills, interviewerSkills);
 
-        Set<String> uncovered = candidateSkills.stream()
-                .filter(s -> !exact.contains(s) && !adjacent.contains(s))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<String> uncovered = hrPanelMatch
+                ? Set.of()
+                : candidateSkills.stream()
+                        .filter(s -> !exact.contains(s) && !adjacent.contains(s))
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        double coverage = skillGraph.coverage(candidateSkills, interviewerSkills);
+        double coverage = skillGraph.coverage(querySkills, interviewerSkills);
         int expGap = interviewer.getYearsExperience() - candidate.getYearsExperience();
         double expFactor = expGap >= 0 ? Math.min(1.0, 0.7 + expGap * 0.05) : 0.35;
         double confidence = Math.round(Math.min(1.0, coverage * 0.75 + expFactor * 0.25) * 100) / 100.0;
@@ -482,12 +508,15 @@ public class AiService {
             r.setNarrative(llm.trim());
             r.setProvider(openAi.name());
         } else {
+            String concernText = concerns.isEmpty()
+                    ? "none recorded"
+                    : String.join("; ", concerns).replaceAll("\\.+$", "");
             r.setNarrative("""
                     %s completed %d round(s) with an average of %.1f/5 and a %s consensus. \
                     Strongest signals: %s. Open concerns: %s."""
                     .formatted(candidate.getFullName(), feedback.size(), avg, consensus,
                             skillAverages.isEmpty() ? "not rated per skill" : topSkills(skillAverages),
-                            concerns.isEmpty() ? "none recorded" : String.join("; ", concerns)));
+                            concernText));
             r.setProvider("heuristic-local");
         }
 
@@ -513,7 +542,7 @@ public class AiService {
     // ------------------------------------------------------------------
 
     public record CopilotIntent(UUID candidateId, String candidateName, Set<String> skills,
-                                Instant windowStart, Instant windowEnd, String interpreted) {}
+                                InterviewRound round, Instant windowStart, Instant windowEnd, String interpreted) {}
 
     @Transactional(readOnly = true)
     public CopilotIntent interpret(String prompt) {
@@ -527,6 +556,19 @@ public class AiService {
         Set<String> skills = skillGraph.vocabulary().stream()
                 .filter(skill -> containsWord(lower, skill))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        InterviewRound round = InterviewRound.TECHNICAL;
+        if (lower.contains("screening") || lower.contains("screen")) {
+            round = InterviewRound.SCREENING;
+        } else if (lower.contains("hr round") || containsWord(lower, "hr")
+                || containsWord(lower, "recruiting") || containsWord(lower, "culture")
+                || containsWord(lower, "people") || containsWord(lower, "compensation")) {
+            round = InterviewRound.HR_ROUND;
+        } else if (lower.contains("system design") || lower.contains("architecture")) {
+            round = InterviewRound.SYSTEM_DESIGN;
+        } else if (lower.contains("hiring manager")) {
+            round = InterviewRound.HIRING_MANAGER;
+        }
 
         Instant now = Instant.now();
         Instant start = now;
@@ -550,15 +592,16 @@ public class AiService {
             }
         }
 
-        String interpreted = "Find %s slots%s between %s and %s".formatted(
+        String interpreted = "Find %s (%s) slots%s between %s and %s".formatted(
                 skills.isEmpty() ? "available" : String.join("/", skills),
+                round.name(),
                 matched != null ? " for " + matched.getFullName() : "",
                 start, end);
 
         return new CopilotIntent(
                 matched != null ? matched.getId() : null,
                 matched != null ? matched.getFullName() : null,
-                skills, start, end, interpreted);
+                skills, round, start, end, interpreted);
     }
 
     private static boolean nameMentioned(String lowerPrompt, String fullName) {

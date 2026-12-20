@@ -29,6 +29,8 @@ public final class AiDtos {
     public static class ParsedResumeResponse {
         private String fullName;
         private String email;
+        private String phone;
+        private String targetRole;
         private Set<String> skills;
         private Integer yearsExperience;
         private String seniority;

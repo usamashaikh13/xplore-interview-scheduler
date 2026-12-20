@@ -48,6 +48,12 @@ public class FeedbackService {
         if (feedbackRepository.existsByInterviewId(interview.getId())) {
             throw new BusinessRuleException("Feedback already submitted for this interview");
         }
+        boolean hasStrengths = request.getStrengths() != null && !request.getStrengths().isBlank();
+        boolean hasConcerns = request.getConcerns() != null && !request.getConcerns().isBlank();
+        boolean hasSkillRatings = request.getSkillRatings() != null && !request.getSkillRatings().isEmpty();
+        if (!hasStrengths && !hasConcerns && !hasSkillRatings) {
+            throw new IllegalArgumentException("Please add strengths, concerns, or at least one skill rating before submitting");
+        }
 
         Map<String, Integer> ratings = new HashMap<>();
         if (request.getSkillRatings() != null) {

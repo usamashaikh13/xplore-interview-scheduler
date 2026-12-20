@@ -40,5 +40,6 @@ export const STAGE_ORDER = [
 ] as const
 
 export function prettify(value: string) {
+  if (value === 'HR_ROUND') return 'HR Round'
   return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
 }

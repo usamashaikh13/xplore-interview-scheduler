@@ -184,6 +184,8 @@ export interface AiStatus {
 export interface ParsedResume {
   fullName?: string
   email?: string
+  phone?: string
+  targetRole?: string
   skills: string[]
   yearsExperience?: number
   seniority?: string

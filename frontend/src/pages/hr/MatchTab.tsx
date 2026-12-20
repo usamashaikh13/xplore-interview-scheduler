@@ -8,9 +8,10 @@ import { ROUNDS, fmtTimeRange, prettify, toLocalInputValue } from '../../utils/f
 interface Props {
   candidates: Candidate[]
   onBooked: () => void
+  onJumpWaitlist?: () => void
 }
 
-export function MatchTab({ candidates, onBooked }: Props) {
+export function MatchTab({ candidates, onBooked, onJumpWaitlist }: Props) {
   const toast = useToast()
   const [candidateId, setCandidateId] = useState('')
   const [from, setFrom] = useState(() => toLocalInputValue(new Date()))
@@ -179,10 +180,19 @@ export function MatchTab({ candidates, onBooked }: Props) {
             {candidate && <span className="muted"> for {candidate.fullName}</span>}
           </h3>
           {matches.length === 0 && (
-            <p className="empty">
-              Nothing available in this window. Try a wider date range, lower the skill overlap, or
-              add the candidate to the waitlist so they get booked automatically when a slot frees up.
-            </p>
+            <div className="stack-tight">
+              <p className="empty">
+                Nothing available in this window. Try a wider date range, lower the skill overlap, or
+                add the candidate to the waitlist so they get booked automatically when a slot frees up.
+              </p>
+              {onJumpWaitlist && (
+                <div>
+                  <button className="btn-secondary" onClick={onJumpWaitlist}>
+                    Go to waitlist
+                  </button>
+                </div>
+              )}
+            </div>
           )}
           <div className="match-list">
             {matches.map((match) => {

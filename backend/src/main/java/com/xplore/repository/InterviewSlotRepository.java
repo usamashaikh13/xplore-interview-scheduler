@@ -44,5 +44,7 @@ public interface InterviewSlotRepository extends JpaRepository<InterviewSlot, UU
 
     long countByInterviewerId(UUID interviewerId);
 
+    long countByInterviewerIdAndStatus(UUID interviewerId, SlotStatus status);
+
     List<InterviewSlot> findByInterviewerIdOrderByStartTimeAsc(UUID interviewerId);
 }

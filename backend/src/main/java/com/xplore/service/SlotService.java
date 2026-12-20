@@ -70,7 +70,7 @@ public class SlotService {
         return mapper.toSlotResponse(slot);
     }
 
-    /** Bulk publish — interviewers usually open a week at a time. */
+    /** Bulk publish — interviewers usually open a week at a time (idempotent for existing slots). */
     @Transactional
     public List<SlotResponse> createSlots(UserPrincipal principal, List<CreateSlotRequest> requests) {
         if (requests == null || requests.isEmpty()) {
@@ -81,6 +81,10 @@ public class SlotService {
         }
         List<SlotResponse> created = new ArrayList<>();
         for (CreateSlotRequest request : requests) {
+            if (!slotRepository.findOverlapping(principal.getId(),
+                    request.getStartTime(), request.getEndTime()).isEmpty()) {
+                continue;
+            }
             created.add(createSlot(principal, request));
         }
         return created;
@@ -144,7 +148,7 @@ public class SlotService {
             throw new BusinessRuleException("Candidate is not active");
         }
         if (!request.getTo().isAfter(request.getFrom())) {
-            throw new BusinessRuleException("'to' must be after 'from'");
+            throw new IllegalArgumentException("'to' must be after 'from'");
         }
 
         InterviewRound round = request.getRound() != null ? request.getRound() : InterviewRound.TECHNICAL;
@@ -220,7 +224,7 @@ public class SlotService {
         };
     }
 
-    private static boolean isHrPanel(User interviewer) {
+    public static boolean isHrPanel(User interviewer) {
         String dept = interviewer.getDepartment() == null ? "" : interviewer.getDepartment().toLowerCase(Locale.ROOT);
         if (dept.contains("people") || dept.contains("hr") || dept.contains("recruit") || dept.contains("human")) {
             return true;

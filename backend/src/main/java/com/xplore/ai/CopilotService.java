@@ -59,6 +59,7 @@ public class CopilotService {
         matchRequest.setCandidateId(intent.candidateId());
         matchRequest.setFrom(intent.windowStart());
         matchRequest.setTo(intent.windowEnd());
+        matchRequest.setRound(intent.round());
         matchRequest.setMinSkillOverlap(1);
         matchRequest.setRequireExperienceMatch(true);
 
@@ -82,7 +83,7 @@ public class CopilotService {
             User hr = userRepository.findById(principal.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("User not found"));
             var slot = slotService.getSlot(matches.get(0).getSlot().getId());
-            var interview = interviewService.book(hr, candidate, slot, InterviewRound.TECHNICAL,
+            var interview = interviewService.book(hr, candidate, slot, intent.round(),
                     "Booked by AI copilot: " + request.getPrompt(), null, null, true);
             // Same guarded path HR uses — no privileged shortcut for the AI.
             response.setBookedInterview(mapper.toInterviewResponse(interview, false));

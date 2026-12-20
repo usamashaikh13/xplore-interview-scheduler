@@ -43,6 +43,7 @@ export function CandidatesTab({ onChanged }: Props) {
 
   const [hiring, setHiring] = useState<Candidate | null>(null)
   const [markingHired, setMarkingHired] = useState(false)
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
 
   const fetchRoster = useCallback(async () => {
     setLoadingRoster(true)
@@ -75,6 +76,26 @@ export function CandidatesTab({ onChanged }: Props) {
     if (view === 'ALL') return source
     return source.filter((c) => c.status === view)
   }, [view, roster])
+
+  const updateCandidateStatus = async (candidate: Candidate, status: 'REJECTED' | 'WITHDRAWN') => {
+    setUpdatingStatusId(candidate.id)
+    try {
+      await api.updateCandidate(candidate.id, {
+        status,
+        stage: status === 'REJECTED' ? 'REJECTED' : candidate.stage,
+      })
+      toast.success(
+        `${candidate.fullName} marked as ${prettify(status).toLowerCase()}`,
+        'Pipeline updated.',
+      )
+      await fetchRoster()
+      onChanged()
+    } catch (err) {
+      toast.error('Could not update candidate', (err as Error).message)
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
 
   const markHired = async () => {
     if (!hiring) return
@@ -131,6 +152,8 @@ export function CandidatesTab({ onChanged }: Props) {
         ...prev,
         fullName: prev.fullName || result.fullName || '',
         email: prev.email || result.email || '',
+        phone: prev.phone || result.phone || '',
+        targetRole: prev.targetRole || result.targetRole || '',
         skills: result.skills.length ? result.skills.join(', ') : prev.skills,
         yearsExperience: result.yearsExperience ?? prev.yearsExperience,
       }))
@@ -334,18 +357,34 @@ export function CandidatesTab({ onChanged }: Props) {
                     {summarizing === candidate.id ? 'Summarizing…' : 'AI summary'}
                   </button>
                   {candidate.status === 'ACTIVE' && (
-                    <button
-                      className="btn-primary"
-                      onClick={() => setHiring(candidate)}
-                      disabled={!candidate.eligibleForHire}
-                      title={
-                        candidate.eligibleForHire
-                          ? undefined
-                          : `Needs ${candidate.remainingRoundsForHire} more completed round(s) first`
-                      }
-                    >
-                      Mark as hired
-                    </button>
+                    <>
+                      <button
+                        className="btn-primary"
+                        onClick={() => setHiring(candidate)}
+                        disabled={!candidate.eligibleForHire}
+                        title={
+                          candidate.eligibleForHire
+                            ? undefined
+                            : `Needs ${candidate.remainingRoundsForHire} more completed round(s) with submitted scorecards`
+                        }
+                      >
+                        Mark as hired
+                      </button>
+                      <button
+                        className="btn-secondary"
+                        onClick={() => updateCandidateStatus(candidate, 'WITHDRAWN')}
+                        disabled={updatingStatusId === candidate.id}
+                      >
+                        Withdraw
+                      </button>
+                      <button
+                        className="btn-danger"
+                        onClick={() => updateCandidateStatus(candidate, 'REJECTED')}
+                        disabled={updatingStatusId === candidate.id}
+                      >
+                        Reject
+                      </button>
+                    </>
                   )}
                 </div>
               </article>

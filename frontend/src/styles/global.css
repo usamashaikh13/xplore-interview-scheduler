@@ -303,7 +303,7 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 10px;
 }
 .metric {
@@ -365,10 +365,10 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
 
 .toast-stack {
   position: fixed;
-  top: 16px;
+  bottom: 16px;
   right: 16px;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: 10px;
   z-index: 1000;
   max-width: 380px;

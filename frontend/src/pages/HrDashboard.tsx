@@ -162,7 +162,13 @@ export default function HrDashboard() {
       </nav>
 
       <main>
-        {tab === 'match' && <MatchTab candidates={candidates} onBooked={refreshAll} />}
+        {tab === 'match' && (
+          <MatchTab
+            candidates={candidates}
+            onBooked={refreshAll}
+            onJumpWaitlist={() => jumpTo('waitlist')}
+          />
+        )}
         {tab === 'candidates' && <CandidatesTab onChanged={refreshAll} />}
         {tab === 'interviews' && (
           <InterviewsTab
