@@ -593,6 +593,8 @@ button:hover:not(:disabled) { filter: brightness(1.12); }
   border-radius: 8px;
   padding: 9px 14px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .lp-btn-lg {
