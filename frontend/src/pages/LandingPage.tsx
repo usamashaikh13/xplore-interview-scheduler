@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -178,6 +178,7 @@ export default function LandingPage() {
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(0)
   const [activePillar, setActivePillar] = useState<PillarKey>('matching')
   const [openFaq, setOpenFaq] = useState<number | null>(0)
+  const boardRef = useRef<HTMLDivElement>(null)
 
   const demo = ROUND_DEMOS[activeRound]
   const pillar = PILLARS.find((p) => p.key === activePillar) ?? PILLARS[0]
@@ -186,6 +187,45 @@ export default function LandingPage() {
   useEffect(() => {
     setSelectedSlotIdx(0)
   }, [activeRound])
+
+  useEffect(() => {
+    let rafId = 0
+    const onScroll = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(() => {
+        document.documentElement.style.setProperty('--scroll-y', String(window.scrollY))
+        rafId = 0
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
+  }, [])
+
+  const handleBoardMove = (e: MouseEvent<HTMLDivElement>) => {
+    const el = boardRef.current
+    if (!el || window.innerWidth < 900) return
+    const rect = el.getBoundingClientRect()
+    const px = (e.clientX - rect.left) / rect.width
+    const py = (e.clientY - rect.top) / rect.height
+    const rx = ((0.5 - py) * 10).toFixed(2)
+    const ry = ((px - 0.5) * 12).toFixed(2)
+    el.style.setProperty('--rx', `${rx}deg`)
+    el.style.setProperty('--ry', `${ry}deg`)
+    el.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`)
+    el.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`)
+  }
+
+  const handleBoardLeave = () => {
+    const el = boardRef.current
+    if (!el) return
+    el.style.setProperty('--rx', '0deg')
+    el.style.setProperty('--ry', '0deg')
+    el.style.setProperty('--gx', '50%')
+    el.style.setProperty('--gy', '50%')
+  }
 
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>('.ed-reveal'))
@@ -249,6 +289,11 @@ export default function LandingPage() {
 
       <main>
         <section className="ed-hero">
+          <div className="ed-aurora" aria-hidden="true">
+            <span className="ed-orb ed-orb-1" />
+            <span className="ed-orb ed-orb-2" />
+            <span className="ed-orb ed-orb-3" />
+          </div>
           <div className="ed-wrap ed-hero-grid">
             <div className="ed-hero-copy">
               <p className="ed-kicker ed-in" style={{ animationDelay: '0ms' }}>
@@ -281,7 +326,14 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="ed-board ed-in" style={{ animationDelay: '180ms' }} aria-label="Interactive round matcher preview">
+            <div
+              ref={boardRef}
+              onMouseMove={handleBoardMove}
+              onMouseLeave={handleBoardLeave}
+              className="ed-board ed-board-3d ed-in"
+              style={{ animationDelay: '180ms' }}
+              aria-label="Interactive round matcher preview"
+            >
               <div className="ed-board-bar">
                 <span className="ed-mono ed-live-badge">
                   <span className="ed-live-dot" aria-hidden="true" />
