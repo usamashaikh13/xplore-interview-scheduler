@@ -9,12 +9,16 @@ const WAKE_THRESHOLD_SECONDS = 4
 type AuthMode = 'login' | 'register'
 type ServerState = 'checking' | 'ready' | 'sleeping'
 
-const DEMO_USERS = [
-  { initials: 'HR', tone: 'plum', name: 'HR Coordinator', email: 'hr@xplore.com', meta: 'Full dispatch, Kanban & analytics' },
-  { initials: 'AC', tone: 'mint', name: 'Alice Chen', email: 'alice@xplore.com', meta: 'Staff Eng · java, kafka, spring' },
-  { initials: 'BP', tone: 'blue', name: 'Bob Patel', email: 'bob@xplore.com', meta: 'Frontend · react, typescript, nodejs' },
-  { initials: 'CD', tone: 'amber', name: 'Carol Diaz', email: 'carol@xplore.com', meta: 'Data · java, python, ml' },
-  { initials: 'DK', tone: 'coral', name: 'Dana Kapoor', email: 'dana@xplore.com', meta: 'People Ops · screening & culture' },
+const CORE_ROLES = [
+  { initials: 'AD', tone: 'plum', roleTag: 'ADMIN', name: 'Admin User', email: 'admin@xplore.com', meta: 'Both HR & Interviewer' },
+  { initials: 'HR', tone: 'mint', roleTag: 'HR', name: 'HR Coordinator', email: 'hr@xplore.com', meta: 'Kanban, matching & ops' },
+]
+
+const INTERVIEWER_ROLES = [
+  { initials: 'AC', tone: 'blue', name: 'Alice Chen', email: 'alice@xplore.com', meta: 'java · kafka · spring' },
+  { initials: 'BP', tone: 'amber', name: 'Bob Patel', email: 'bob@xplore.com', meta: 'react · ts · nodejs' },
+  { initials: 'CD', tone: 'coral', name: 'Carol Diaz', email: 'carol@xplore.com', meta: 'python · ml · data' },
+  { initials: 'DK', tone: 'mint', name: 'Dana Kapoor', email: 'dana@xplore.com', meta: 'people ops · screening' },
 ]
 
 export default function LoginPage() {
@@ -342,12 +346,12 @@ export default function LoginPage() {
               Click any team member below to sign straight in with live data from Supabase Postgres.
             </p>
 
-            <div className="od-demo-list">
-              {DEMO_USERS.map((demo) => (
+            <div className="od-demo-grid-2">
+              {CORE_ROLES.map((demo) => (
                 <button
                   key={demo.email}
                   type="button"
-                  className="od-demo-item"
+                  className="od-demo-tile"
                   disabled={busy}
                   onClick={() => {
                     setMode('login')
@@ -356,12 +360,41 @@ export default function LoginPage() {
                     void signIn(demo.email, 'Password123!')
                   }}
                 >
-                  <span className={`od-avatar od-av-${demo.tone}`}>{demo.initials}</span>
-                  <div className="od-demo-copy">
-                    <strong>{demo.name}</strong>
-                    <span>{demo.email} · {demo.meta}</span>
+                  <div className="od-demo-tile-top">
+                    <span className={`od-avatar od-av-${demo.tone} od-av-sm`}>{demo.initials}</span>
+                    <span className="od-role-badge">{demo.roleTag}</span>
                   </div>
-                  <span className="od-demo-go" aria-hidden="true">→</span>
+                  <strong>{demo.name}</strong>
+                  <span>{demo.meta}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="od-demo-divider">
+              <span>INTERVIEWERS</span>
+            </div>
+
+            <div className="od-demo-grid-2">
+              {INTERVIEWER_ROLES.map((demo) => (
+                <button
+                  key={demo.email}
+                  type="button"
+                  className="od-demo-tile od-tile-compact"
+                  disabled={busy}
+                  onClick={() => {
+                    setMode('login')
+                    setEmail(demo.email)
+                    setPassword('Password123!')
+                    void signIn(demo.email, 'Password123!')
+                  }}
+                >
+                  <div className="od-demo-tile-row">
+                    <span className={`od-avatar od-av-${demo.tone} od-av-sm`}>{demo.initials}</span>
+                    <div className="od-demo-copy">
+                      <strong>{demo.name}</strong>
+                      <span>{demo.meta}</span>
+                    </div>
+                  </div>
                 </button>
               ))}
             </div>

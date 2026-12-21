@@ -176,6 +176,11 @@ export default function InterviewerDashboard() {
             </Link>
             <span className="od-nav-sep" aria-hidden="true" />
             <span className="od-module-chip od-chip-mint">Interviewer Portal</span>
+            {user?.role === 'ADMIN' && (
+              <Link to="/hr" className="btn-secondary btn-sm-pad" style={{ textDecoration: 'none' }}>
+                ← HR Console
+              </Link>
+            )}
             <span className="pill pill-ok">{user?.yearsExperience}y exp</span>
           </div>
           <div className="od-app-topbar-right">

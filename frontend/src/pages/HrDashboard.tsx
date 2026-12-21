@@ -114,6 +114,11 @@ export default function HrDashboard() {
             </Link>
             <span className="od-nav-sep" aria-hidden="true" />
             <span className="od-module-chip">HR Console</span>
+            {user?.role === 'ADMIN' && (
+              <Link to="/interviewer" className="btn-secondary btn-sm-pad" style={{ textDecoration: 'none' }}>
+                Interviewer view →
+              </Link>
+            )}
             {aiStatus && <span className="pill pill-ai">AI: {aiStatus.activeProvider}</span>}
           </div>
           <div className="od-app-topbar-right">
