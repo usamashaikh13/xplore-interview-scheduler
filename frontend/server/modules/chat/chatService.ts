@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto'
 import { heuristicQuestions, interpretCopilotPrompt } from '../../../api/_lib/ai.js'
+import { getConfig } from '../../config/env.js'
 import { isUuid, query, withTx } from '../../db/pool.js'
+import { logEvent } from '../../observability/logger.js'
 import type { JwtClaims } from '../../middleware/security.js'
 import {
   createSlotTx,
@@ -12,6 +14,62 @@ import {
 } from '../interviews/booking.js'
 
 const PROPOSAL_TTL_MINUTES = 15
+
+/**
+ * CHAT-02: Optional server-side LLM intent parser (minimal PII: only names/IDs/skills,
+ * never emails, phones, or resumes). Falls back cleanly to deterministic heuristics.
+ */
+async function tryLlmIntent(
+  prompt: string,
+  candidates: Array<{ id: string; full_name: string }>,
+  timezone: string,
+): Promise<{ candidateId: string | null; round: string; days: number } | null> {
+  const cfg = getConfig()
+  if (!cfg.openaiApiKey) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8_000)
+  try {
+    const allowedList = candidates.slice(0, 25).map((c) => `${c.id}:${c.full_name}`).join(', ')
+    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${cfg.openaiApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: cfg.openaiModel,
+        temperature: 0,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Extract scheduling intent as strict JSON: {"candidateId": string|null, "round": "SCREENING"|"TECHNICAL"|"SYSTEM_DESIGN"|"HIRING_MANAGER"|"HR_ROUND", "days": number(1..30)}. ' +
+              `Timezone: ${timezone}. Only pick candidateId from: [${allowedList}].`,
+          },
+          { role: 'user', content: prompt.slice(0, 800) },
+        ],
+      }),
+    })
+    if (!resp.ok) return null
+    const data = (await resp.json()) as any
+    const raw = data?.choices?.[0]?.message?.content
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    const validRounds = new Set(['SCREENING', 'TECHNICAL', 'SYSTEM_DESIGN', 'HIRING_MANAGER', 'HR_ROUND'])
+    const round = validRounds.has(parsed.round) ? String(parsed.round) : 'TECHNICAL'
+    const validIds = new Set(candidates.map((c) => c.id))
+    const candidateId = typeof parsed.candidateId === 'string' && validIds.has(parsed.candidateId) ? parsed.candidateId : null
+    const days = Math.min(30, Math.max(1, Number(parsed.days) || 14))
+    return { candidateId, round, days }
+  } catch (err) {
+    logEvent('warn', 'chat.llm_fallback', { err: String((err as Error)?.message || err) })
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export async function listConversations(userId: string) {
   return query(
@@ -144,7 +202,7 @@ export async function handleChatMessage(claims: JwtClaims, params: {
         [claims.sub],
       )
       if (!myInterviews.length) {
-        reply = 'You have no upcoming scheduled interviews. Try asking: *"Help me prepare questions"* or *"Publish a slot for tomorrow"*.'
+        reply = 'You have no upcoming scheduled interviews. Try asking: "Help me prepare questions" or "Publish a slot for tomorrow".'
       } else {
         reply = `You have **${myInterviews.length}** upcoming interview(s):\n` +
           myInterviews.slice(0, 5).map((i) =>
@@ -171,7 +229,17 @@ export async function handleChatMessage(claims: JwtClaims, params: {
         `SELECT c.id, c.full_name, COALESCE((SELECT array_agg(skill) FROM candidate_skills WHERE candidate_id = c.id), '{}') AS skills
          FROM candidates c WHERE c.status = 'ACTIVE'`,
       )
-      const intent = interpretCopilotPrompt(text, cands as any)
+      const llm = await tryLlmIntent(text, cands as any, tz)
+      const heuristic = interpretCopilotPrompt(text, cands as any)
+      const intent = llm?.candidateId
+        ? {
+            ...heuristic,
+            candidateId: llm.candidateId,
+            candidateName: (cands.find((c) => c.id === llm.candidateId) as any)?.full_name ?? heuristic.candidateName,
+            round: llm.round,
+            windowEnd: new Date(Date.now() + llm.days * 86_400_000).toISOString(),
+          }
+        : heuristic
       if (!intent.candidateId) {
         reply = `I couldn't identify an active candidate in your message. Active candidates include: ${cands.slice(0, 6).map((c) => `**${c.full_name}**`).join(', ')}. Try: *"Book technical interview for Maya"* or *"Find screening slots for Alex"*.`
       } else {
@@ -240,14 +308,15 @@ export async function handleChatMessage(claims: JwtClaims, params: {
 
 /**
  * CHAT-03: Explicitly confirm or cancel a short-lived proposal.
- * Atomic single-use check + re-authorization + stable idempotency key.
+ * Atomic single-statement claim (`PENDING -> EXECUTING`) prevents concurrent
+ * double-execution races across parallel requests or serverless instances.
  */
 export async function resolveProposal(claims: JwtClaims, proposalId: string, decision: 'confirm' | 'cancel', correlationId?: string | null) {
   if (!isUuid(proposalId)) throw Object.assign(new Error('Proposal not found'), { status: 404 })
 
-  const prop = await withTx(async (client) => {
+  const claimResult = await withTx(async (client) => {
     const res = await client.query(
-      `SELECT id, conversation_id, user_id, action_type, summary, params_json, status, expires_at
+      `SELECT id, user_id, action_type, summary, params_json, status, expires_at
        FROM chat_proposals WHERE id = $1 FOR UPDATE`,
       [proposalId],
     )
@@ -256,7 +325,10 @@ export async function resolveProposal(claims: JwtClaims, proposalId: string, dec
       throw Object.assign(new Error('Proposal not found'), { status: 404 })
     }
     if (row.status === 'CONFIRMED') {
-      return { alreadyConfirmed: true, row }
+      return { kind: 'already_confirmed' as const, row }
+    }
+    if (row.status === 'EXECUTING') {
+      throw Object.assign(new Error('Proposal is already being confirmed'), { status: 409 })
     }
     if (row.status !== 'PENDING') {
       throw Object.assign(new Error(`Proposal is already ${row.status.toLowerCase()}`), { status: 409 })
@@ -267,24 +339,32 @@ export async function resolveProposal(claims: JwtClaims, proposalId: string, dec
     }
     if (decision === 'cancel') {
       await client.query(`UPDATE chat_proposals SET status = 'CANCELLED', consumed_at = NOW() WHERE id = $1`, [proposalId])
-      return { cancelled: true, row }
+      return { kind: 'cancelled' as const, row }
     }
-    return { ready: true, row }
+    // Atomic claim so a second concurrent request can never execute this proposal
+    const claimed = await client.query(
+      `UPDATE chat_proposals SET status = 'EXECUTING' WHERE id = $1 AND status = 'PENDING' RETURNING id`,
+      [proposalId],
+    )
+    if (!claimed.rows[0]) {
+      throw Object.assign(new Error('Proposal is already being processed'), { status: 409 })
+    }
+    return { kind: 'claimed' as const, row }
   })
 
-  if ((prop as any).alreadyConfirmed) {
-    return { status: 'CONFIRMED', summary: prop.row.summary, replayed: true }
+  if (claimResult.kind === 'already_confirmed') {
+    return { status: 'CONFIRMED', summary: claimResult.row.summary, replayed: true }
   }
-  if ((prop as any).cancelled) {
-    return { status: 'CANCELLED', summary: prop.row.summary }
+  if (claimResult.kind === 'cancelled') {
+    return { status: 'CANCELLED', summary: claimResult.row.summary }
   }
 
-  const p = prop.row.params_json as Record<string, any>
+  const p = claimResult.row.params_json as Record<string, any>
   const idemKey = `proposal:${proposalId}`
 
   try {
     let result: unknown = null
-    if (prop.row.action_type === 'BOOK_INTERVIEW') {
+    if (claimResult.row.action_type === 'BOOK_INTERVIEW') {
       if (claims.role !== 'HR' && claims.role !== 'ADMIN') {
         throw Object.assign(new Error('Only HR can confirm interview bookings'), { status: 403 })
       }
@@ -299,7 +379,7 @@ export async function resolveProposal(claims: JwtClaims, proposalId: string, dec
         correlationId,
       })
       result = outcome.body
-    } else if (prop.row.action_type === 'PUBLISH_SLOT') {
+    } else if (claimResult.row.action_type === 'PUBLISH_SLOT') {
       result = await createSlotTx({
         actorId: claims.sub,
         actorEmail: claims.email,
@@ -307,7 +387,7 @@ export async function resolveProposal(claims: JwtClaims, proposalId: string, dec
         endIso: p.endTime,
         correlationId,
       })
-    } else if (prop.row.action_type === 'RESCHEDULE_INTERVIEW') {
+    } else if (claimResult.row.action_type === 'RESCHEDULE_INTERVIEW') {
       result = await rescheduleInterview({
         actorId: claims.sub,
         actorEmail: claims.email,
@@ -316,7 +396,7 @@ export async function resolveProposal(claims: JwtClaims, proposalId: string, dec
         reason: 'Confirmed via Xplore AI Chat Assistant',
         correlationId,
       })
-    } else if (prop.row.action_type === 'CANCEL_INTERVIEW') {
+    } else if (claimResult.row.action_type === 'CANCEL_INTERVIEW') {
       result = await updateInterviewStatus({
         actorId: claims.sub,
         actorEmail: claims.email,
@@ -332,14 +412,13 @@ export async function resolveProposal(claims: JwtClaims, proposalId: string, dec
       `UPDATE chat_proposals SET status = 'CONFIRMED', consumed_at = NOW(), result_json = $2::jsonb WHERE id = $1`,
       [proposalId, JSON.stringify(result)],
     )
-    return { status: 'CONFIRMED', summary: prop.row.summary, result }
+    return { status: 'CONFIRMED', summary: claimResult.row.summary, result }
   } catch (err: any) {
-    if (err?.status === 409) {
-      await query(
-        `UPDATE chat_proposals SET status = 'CONFLICT', result_json = $2::jsonb WHERE id = $1`,
-        [proposalId, JSON.stringify({ error: err.message })],
-      )
-    }
+    const nextStatus = err?.status === 409 ? 'CONFLICT' : 'PENDING'
+    await query(
+      `UPDATE chat_proposals SET status = $2, result_json = $3::jsonb WHERE id = $1`,
+      [proposalId, nextStatus, JSON.stringify({ error: err?.message || 'Execution failed' })],
+    )
     throw err
   }
 }

@@ -4,22 +4,20 @@ import type {
   OutboxEventView, ParsedResume, Slot, User, WaitlistEntry,
 } from '../types'
 
-const TOKEN_KEY = 'xplore_token'
-
-/** Empty in dev (Vite proxy). Set VITE_API_URL in production (e.g. Render backend). */
+/** Empty in production (same-origin Vercel serverless API + HttpOnly session cookie). */
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 function apiUrl(path: string) {
   return `${API_BASE}${path}`
 }
 
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY)
+/** No-op retained for callers; auth uses HttpOnly; Secure; SameSite=Lax cookies exclusively. */
+export function getToken(): string | null {
+  return null
 }
 
-export function setToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token)
-  else localStorage.removeItem(TOKEN_KEY)
+export function setToken(_token: string | null) {
+  try { localStorage.removeItem('xplore_token') } catch { /* ignore */ }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -27,8 +25,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   }
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
 
   const res = await fetch(apiUrl(path), { ...options, headers, credentials: 'include' })
   if (!res.ok) {
@@ -157,7 +153,7 @@ export const api = {
   calendarUrl: (id: string) => apiUrl(`/api/v1/interviews/${id}/calendar.ics`),
   downloadCalendar: async (id: string) => {
     const res = await fetch(apiUrl(`/api/v1/interviews/${id}/calendar.ics`), {
-      headers: { Authorization: `Bearer ${getToken()}` },
+      credentials: 'include',
     })
     if (!res.ok) throw new Error('Could not generate the calendar invite')
     const blob = await res.blob()

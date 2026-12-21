@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, getToken, setToken } from '../api/client'
+import { api, setToken } from '../api/client'
 import type { User } from '../types'
 
 interface AuthState {
@@ -18,11 +18,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   const refresh = async () => {
-    if (!getToken()) {
-      setUser(null)
-      setLoading(false)
-      return
-    }
     try {
       const me = await api.me()
       setUser(me)
