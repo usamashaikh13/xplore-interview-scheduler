@@ -158,34 +158,56 @@ export default function InterviewerDashboard() {
     [interviews],
   )
 
+  const initials = (user?.fullName || 'IN')
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
   return (
-    <div className="page">
-      <header className="topbar">
-        <div className="topbar-left">
-          <Link to="/" className="ed-brand" title="Back to Xplore home">
-            <span className="ed-brand-mark" aria-hidden="true">X</span>
-          </Link>
-          <div>
-            <div className="row wrap">
-              <h1>Interviewer Portal</h1>
-              <span className="pill pill-ok">{user?.yearsExperience}y exp</span>
-            </div>
-            <p className="muted small">
-              {user?.fullName} · {user?.skills?.join(', ')}
-            </p>
+    <div className="od-app-shell">
+      <header className="od-app-topbar">
+        <div className="od-app-topbar-inner">
+          <div className="od-app-topbar-left">
+            <Link to="/" className="od-logo" title="Back to Xplore home">
+              <span className="od-logo-o">x</span>plore<span className="od-logo-dot">.</span>
+            </Link>
+            <span className="od-nav-sep" aria-hidden="true" />
+            <span className="od-module-chip od-chip-mint">Interviewer Portal</span>
+            <span className="pill pill-ok">{user?.yearsExperience}y exp</span>
           </div>
-        </div>
-        <div className="row">
-          <button className="btn-secondary" onClick={load}>
-            Refresh
-          </button>
-          <button className="btn-secondary" onClick={logout}>
-            Sign out
-          </button>
+          <div className="od-app-topbar-right">
+            <div className="od-user-badge">
+              <span className="od-avatar od-av-mint od-av-sm">{initials}</span>
+              <div className="od-user-copy">
+                <strong>{user?.fullName}</strong>
+                <span>{user?.email}</span>
+              </div>
+            </div>
+            <button className="btn-secondary btn-sm-pad" onClick={load}>
+              Refresh
+            </button>
+            <button className="btn-secondary btn-sm-pad" onClick={logout}>
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="strip">
+      <div className="page">
+        <div className="od-page-intro">
+          <div>
+            <h1 className="od-console-h1">Your interview desk</h1>
+            <p className="muted small">
+              {user?.skills?.length
+                ? `Panel skills: ${user.skills.join(' · ')}`
+                : 'Manage your availability, upcoming sessions, and structured scorecards.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="strip od-strip">
         <StripItem
           label="Slots published"
           value={slots.length}
@@ -377,16 +399,24 @@ export default function InterviewerDashboard() {
       >
         {scorecardFor && (
           <div className="stack-tight">
-            <label>
-              Overall rating: <strong>{rating}/5</strong>
-              <input
-                type="range"
-                min={1}
-                max={5}
-                value={rating}
-                onChange={(e) => setRating(Number(e.target.value))}
-              />
-            </label>
+            <div className="od-rating-row">
+              <span className="small" style={{ fontWeight: 600, color: '#374151' }}>
+                Overall rating: <strong>{rating}/5</strong>
+              </span>
+              <div className="od-star-picker" role="group" aria-label="Overall rating stars">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    className={star <= rating ? 'od-star-btn is-on' : 'od-star-btn'}
+                    onClick={() => setRating(star)}
+                    aria-label={`${star} star${star === 1 ? '' : 's'}`}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
             <label>
               Recommendation
               <select
@@ -442,6 +472,7 @@ export default function InterviewerDashboard() {
           </div>
         )}
       </ConfirmDialog>
+      </div>
     </div>
   )
 }

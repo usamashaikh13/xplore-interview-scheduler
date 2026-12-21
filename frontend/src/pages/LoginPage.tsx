@@ -1,30 +1,69 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
-/** After this many seconds we assume it's a Render free-tier cold start, not just a slow network. */
+/** After this many seconds we show Render free-tier wake-up guidance. */
 const WAKE_THRESHOLD_SECONDS = 4
 
+type AuthMode = 'login' | 'register'
+type ServerState = 'checking' | 'ready' | 'sleeping'
+
 const DEMO_USERS = [
-  { label: 'HR — hr@xplore.com', email: 'hr@xplore.com' },
-  { label: 'Interviewer — alice@xplore.com (java, kafka, spring)', email: 'alice@xplore.com' },
-  { label: 'Interviewer — bob@xplore.com (react, typescript)', email: 'bob@xplore.com' },
-  { label: 'Interviewer — carol@xplore.com (python, ml)', email: 'carol@xplore.com' },
-  { label: 'Interviewer — dana@xplore.com (HR / People Ops)', email: 'dana@xplore.com' },
+  { initials: 'HR', tone: 'plum', name: 'HR Coordinator', email: 'hr@xplore.com', meta: 'Full dispatch, Kanban & analytics' },
+  { initials: 'AC', tone: 'mint', name: 'Alice Chen', email: 'alice@xplore.com', meta: 'Staff Eng · java, kafka, spring' },
+  { initials: 'BK', tone: 'blue', name: 'Bob Kim', email: 'bob@xplore.com', meta: 'Frontend · react, typescript' },
+  { initials: 'CR', tone: 'amber', name: 'Carol Reyes', email: 'carol@xplore.com', meta: 'ML Eng · python, ml' },
+  { initials: 'DK', tone: 'coral', name: 'Dana Kapoor', email: 'dana@xplore.com', meta: 'People Ops · screening & culture' },
 ]
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, register } = useAuth()
   const navigate = useNavigate()
+
+  const [mode, setMode] = useState<AuthMode>('login')
+  const [serverState, setServerState] = useState<ServerState>('checking')
+
   const [email, setEmail] = useState('hr@xplore.com')
   const [password, setPassword] = useState('Password123!')
+  const [showPw, setShowPw] = useState(false)
+
+  // Register fields
+  const [fullName, setFullName] = useState('')
+  const [role, setRole] = useState<'HR' | 'INTERVIEWER'>('INTERVIEWER')
+  const [skills, setSkills] = useState('java, spring, react')
+  const [yearsExperience, setYearsExperience] = useState(4)
+  const [department, setDepartment] = useState('Engineering')
+
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [elapsed, setElapsed] = useState(0)
+  const [copiedPw, setCopiedPw] = useState(false)
 
-  // The API is on Render's free tier and sleeps when idle — the first request
-  // after a while can take up to ~50s to spin the container back up. Rather
-  // than let that look broken, count up so it's obvious something is happening.
+  // Proactively wake up the free-tier Render API when the login page opens
+  useEffect(() => {
+    let active = true
+    const wakeTimer = window.setTimeout(() => {
+      if (active) setServerState((s) => (s === 'checking' ? 'sleeping' : s))
+    }, 3500)
+
+    api
+      .pingHealth()
+      .then((ok) => {
+        if (!active) return
+        setServerState(ok ? 'ready' : 'sleeping')
+      })
+      .catch(() => {
+        if (!active) return
+        setServerState('sleeping')
+      })
+
+    return () => {
+      active = false
+      window.clearTimeout(wakeTimer)
+    }
+  }, [])
+
   useEffect(() => {
     if (!busy) {
       setElapsed(0)
@@ -37,14 +76,56 @@ export default function LoginPage() {
     return () => window.clearInterval(id)
   }, [busy])
 
-  const signIn = async (withEmail: string) => {
+  const goHomeForUser = (userRole: string) => {
+    navigate(userRole === 'INTERVIEWER' ? '/interviewer' : '/hr', { replace: true })
+  }
+
+  const signIn = async (withEmail: string, withPassword = password) => {
     setBusy(true)
     setError('')
     try {
-      await login(withEmail, password)
-      navigate('/hr')
+      const signedInUser = await login(withEmail.trim(), withPassword)
+      setServerState('ready')
+      goHomeForUser(signedInUser.role)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+      const msg = err instanceof Error ? err.message : 'Login failed'
+      // Friendly hint if Render was still waking up
+      if (msg.toLowerCase().includes('failed to fetch') || msg.includes('502') || msg.includes('503')) {
+        setError('Server is still waking up on Render free tier. Please wait 15 seconds and click Sign in again.')
+        setServerState('sleeping')
+      } else {
+        setError(msg)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const createAccount = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      if (password.length < 8) {
+        setError('Password must be at least 8 characters long.')
+        setBusy(false)
+        return
+      }
+      const created = await register({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        role,
+        department: department.trim() || undefined,
+        yearsExperience: role === 'INTERVIEWER' ? Number(yearsExperience) : 0,
+        skills:
+          role === 'INTERVIEWER'
+            ? skills.split(',').map((s) => s.trim()).filter(Boolean)
+            : [],
+      })
+      setServerState('ready')
+      goHomeForUser(created.role)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create account')
     } finally {
       setBusy(false)
     }
@@ -52,69 +133,242 @@ export default function LoginPage() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    signIn(email)
+    if (mode === 'login') {
+      void signIn(email)
+    } else {
+      void createAccount()
+    }
+  }
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText('Password123!')
+      setCopiedPw(true)
+      window.setTimeout(() => setCopiedPw(false), 1800)
+    } catch {
+      /* ignore clipboard blocks */
+    }
   }
 
   return (
-    <div className="login-wrap">
-      <div className="login-card">
-        <div className="login-brand-row">
-          <Link to="/" className="ed-brand">
-            <span className="ed-brand-mark" aria-hidden="true">X</span>
-            <span className="ed-brand-word">xplore</span>
+    <div className="od-auth-page">
+      <header className="od-header is-scrolled">
+        <div className="od-container od-header-inner">
+          <Link to="/" className="od-logo" aria-label="Xplore home">
+            <span className="od-logo-o">x</span>plore<span className="od-logo-dot">.</span>
           </Link>
-          <Link to="/" className="ed-text-link small">
-            ← Home
-          </Link>
+          <div className="od-header-cta">
+            <span className={`od-server-pill is-${serverState}`}>
+              <i />
+              {serverState === 'ready'
+                ? 'API online'
+                : serverState === 'checking'
+                  ? 'Checking API…'
+                  : 'Waking free-tier API…'}
+            </span>
+            <Link to="/" className="od-signin-link">
+              ← Back home
+            </Link>
+          </div>
         </div>
-        <h1>Welcome back</h1>
-        <p className="muted">Sign in to coordinate interviews, panels, and scorecards.</p>
+      </header>
 
-        <form onSubmit={onSubmit}>
-          <label>
-            Email
-            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
-          </label>
-          <label>
-            Password
-            <input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              type="password"
-              required
-            />
-          </label>
-          <button className="btn-primary" disabled={busy} type="submit">
-            {busy && elapsed >= WAKE_THRESHOLD_SECONDS ? `Waking up the server… ${elapsed}s` : busy ? 'Signing in…' : 'Sign in'}
-          </button>
-          {busy && elapsed >= WAKE_THRESHOLD_SECONDS && (
-            <p className="wake-note">
-              The free-tier API sleeps when idle — it's spinning back up now. This usually takes
-              under a minute ({elapsed}s so far). Hang tight…
+      <main className="od-auth-main">
+        <div className="od-container od-auth-grid">
+          {/* Left: Auth Form Card */}
+          <section className="od-auth-card">
+            <div className="od-auth-tabs" role="tablist" aria-label="Authentication mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={mode === 'login' ? 'od-auth-tab is-active' : 'od-auth-tab'}
+                onClick={() => {
+                  setMode('login')
+                  setError('')
+                }}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={mode === 'register' ? 'od-auth-tab is-active' : 'od-auth-tab'}
+                onClick={() => {
+                  setMode('register')
+                  setError('')
+                  if (email === 'hr@xplore.com') setEmail('')
+                }}
+              >
+                Create account
+              </button>
+            </div>
+
+            <h1 className="od-auth-title">
+              {mode === 'login' ? (
+                <>Welcome <span className="od-u-mint">back</span></>
+              ) : (
+                <>Join your <span className="od-u-coral">hiring team</span></>
+              )}
+            </h1>
+            <p className="od-auth-sub">
+              {mode === 'login'
+                ? 'Sign in to manage candidates, interview panels, and structured scorecards.'
+                : 'Register a new HR Coordinator or Interviewer workspace account.'}
             </p>
-          )}
-          {error && <p className="error-banner">{error}</p>}
-        </form>
 
-        <p className="small muted">
-          Demo accounts, password <code>Password123!</code>
-        </p>
-        <div className="demo-users">
-          {DEMO_USERS.map((demo) => (
-            <button
-              key={demo.email}
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setEmail(demo.email)
-                signIn(demo.email)
-              }}
-            >
-              {demo.label}
-            </button>
-          ))}
+            <form onSubmit={onSubmit} className="od-auth-form">
+              {mode === 'register' && (
+                <>
+                  <label>
+                    Full name
+                    <input
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Alex Rivera"
+                      required
+                    />
+                  </label>
+                  <div className="od-auth-row-2">
+                    <label>
+                      Role
+                      <select
+                        value={role}
+                        onChange={(e) => setRole(e.target.value as 'HR' | 'INTERVIEWER')}
+                      >
+                        <option value="HR">HR Coordinator</option>
+                        <option value="INTERVIEWER">Interviewer</option>
+                      </select>
+                    </label>
+                    <label>
+                      Department
+                      <input
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        placeholder={role === 'HR' ? 'People Ops' : 'Engineering'}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+
+              <label>
+                Work email
+                <input
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  type="email"
+                  placeholder="you@company.com"
+                  required
+                />
+              </label>
+
+              <label>
+                Password
+                <div className="od-pw-wrap">
+                  <input
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    type={showPw ? 'text' : 'password'}
+                    placeholder={mode === 'register' ? 'Min. 8 characters' : 'Enter password'}
+                    minLength={mode === 'register' ? 8 : undefined}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="od-pw-toggle"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? 'Hide password' : 'Show password'}
+                  >
+                    {showPw ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </label>
+
+              {mode === 'register' && role === 'INTERVIEWER' && (
+                <div className="od-auth-row-2">
+                  <label>
+                    Skills (comma separated)
+                    <input
+                      value={skills}
+                      onChange={(e) => setSkills(e.target.value)}
+                      placeholder="java, spring, kafka"
+                    />
+                  </label>
+                  <label>
+                    Experience (yrs)
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={yearsExperience}
+                      onChange={(e) => setYearsExperience(Number(e.target.value))}
+                    />
+                  </label>
+                </div>
+              )}
+
+              <button className="od-btn-primary od-btn-lg od-auth-submit" disabled={busy} type="submit">
+                {busy && elapsed >= WAKE_THRESHOLD_SECONDS
+                  ? `Waking up server… ${elapsed}s`
+                  : busy
+                    ? mode === 'login' ? 'Signing in…' : 'Creating account…'
+                    : mode === 'login' ? 'Sign in to workspace' : 'Create account'}
+              </button>
+
+              {busy && elapsed >= WAKE_THRESHOLD_SECONDS && (
+                <p className="wake-note">
+                  The free-tier API sleeps when idle and takes ~45–90s to spin up on the first
+                  request ({elapsed}s elapsed). Hang tight — once awake, requests respond in under
+                  a second.
+                </p>
+              )}
+              {error && <p className="error-banner">{error}</p>}
+            </form>
+          </section>
+
+          {/* Right: One-Click Demo Accounts Panel */}
+          <aside className="od-demo-panel">
+            <div className="od-demo-panel-head">
+              <div>
+                <span className="od-entity-label">INSTANT DEMO ACCESS</span>
+                <h2>Try a pre-seeded role</h2>
+              </div>
+              <button type="button" className="od-copy-pw" onClick={copyPassword}>
+                {copiedPw ? 'Copied ✓' : 'pw: Password123!'}
+              </button>
+            </div>
+            <p className="muted small">
+              Click any team member below to sign straight in with live data from Supabase Postgres.
+            </p>
+
+            <div className="od-demo-list">
+              {DEMO_USERS.map((demo) => (
+                <button
+                  key={demo.email}
+                  type="button"
+                  className="od-demo-item"
+                  disabled={busy}
+                  onClick={() => {
+                    setMode('login')
+                    setEmail(demo.email)
+                    setPassword('Password123!')
+                    void signIn(demo.email, 'Password123!')
+                  }}
+                >
+                  <span className={`od-avatar od-av-${demo.tone}`}>{demo.initials}</span>
+                  <div className="od-demo-copy">
+                    <strong>{demo.name}</strong>
+                    <span>{demo.email} · {demo.meta}</span>
+                  </div>
+                  <span className="od-demo-go" aria-hidden="true">→</span>
+                </button>
+              ))}
+            </div>
+          </aside>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

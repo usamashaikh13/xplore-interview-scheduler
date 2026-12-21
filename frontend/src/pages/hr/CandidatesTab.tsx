@@ -40,6 +40,9 @@ export function CandidatesTab({ onChanged }: Props) {
   const [roster, setRoster] = useState<Candidate[] | null>(null)
   const [loadingRoster, setLoadingRoster] = useState(true)
   const [view, setView] = useState<ViewFilter>('ALL')
+  const [layoutMode, setLayoutMode] = useState<'kanban' | 'list'>('kanban')
+  const [query, setQuery] = useState('')
+  const [showAddForm, setShowAddForm] = useState(false)
 
   const [hiring, setHiring] = useState<Candidate | null>(null)
   const [markingHired, setMarkingHired] = useState(false)
@@ -73,9 +76,59 @@ export function CandidatesTab({ onChanged }: Props) {
 
   const displayed = useMemo(() => {
     const source = roster ?? []
-    if (view === 'ALL') return source
-    return source.filter((c) => c.status === view)
-  }, [view, roster])
+    const q = query.trim().toLowerCase()
+    return source.filter((c) => {
+      if (view !== 'ALL' && c.status !== view) return false
+      if (!q) return true
+      return (
+        c.fullName.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        (c.targetRole ?? '').toLowerCase().includes(q) ||
+        c.skills.some((s) => s.toLowerCase().includes(q))
+      )
+    })
+  }, [view, roster, query])
+
+  const moveStage = async (candidate: Candidate, stage: string) => {
+    setUpdatingStatusId(candidate.id)
+    try {
+      await api.updateCandidate(candidate.id, { stage })
+      toast.success(`Moved ${candidate.fullName}`, `Stage updated to ${prettify(stage)}`)
+      await fetchRoster()
+      onChanged()
+    } catch (err) {
+      toast.error('Could not move stage', (err as Error).message)
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
+
+  const exportCsv = () => {
+    const headers = ['Name', 'Email', 'Role', 'Stage', 'Status', 'Experience', 'Skills', 'Completed Rounds']
+    const rows = displayed.map((c) => [
+      c.fullName,
+      c.email,
+      c.targetRole ?? '',
+      c.stage,
+      c.status,
+      String(c.yearsExperience),
+      c.skills.join('; '),
+      `${c.completedRounds}/${c.minRoundsForHire}`,
+    ])
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'xplore-candidates.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`Exported ${displayed.length} candidate(s)`, 'Saved as xplore-candidates.csv')
+  }
 
   const updateCandidateStatus = async (candidate: Candidate, status: 'REJECTED' | 'WITHDRAWN') => {
     setUpdatingStatusId(candidate.id)
@@ -179,6 +232,55 @@ export function CandidatesTab({ onChanged }: Props) {
 
   return (
     <div className="stack">
+      {/* Odoo-style pipeline control toolbar */}
+      <section className="card od-toolbar-card">
+        <div className="od-toolbar">
+          <div className="od-toolbar-left">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setShowAddForm((v) => !v)}
+            >
+              {showAddForm ? '− Close form' : '+ Add candidate'}
+            </button>
+            <input
+              type="search"
+              className="od-search-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, role, email, or skill…"
+              aria-label="Search candidates"
+            />
+          </div>
+
+          <div className="od-toolbar-right">
+            <div className="od-view-switch" role="group" aria-label="Pipeline view mode">
+              <button
+                type="button"
+                className={layoutMode === 'kanban' ? 'is-active' : ''}
+                onClick={() => setLayoutMode('kanban')}
+              >
+                Kanban
+              </button>
+              <button
+                type="button"
+                className={layoutMode === 'list' ? 'is-active' : ''}
+                onClick={() => setLayoutMode('list')}
+              >
+                List
+              </button>
+            </div>
+            <button type="button" className="btn-secondary" onClick={exportCsv} disabled={displayed.length === 0}>
+              Export CSV
+            </button>
+            <button type="button" className="btn-secondary" onClick={fetchRoster} disabled={loadingRoster}>
+              {loadingRoster ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {showAddForm && (
       <section className="card">
         <h3>Add a candidate</h3>
         <div className="grid-3">
@@ -259,35 +361,136 @@ export function CandidatesTab({ onChanged }: Props) {
           {saving ? 'Saving…' : 'Add candidate'}
         </button>
       </section>
+      )}
 
       <section className="card">
-        <div className="row space-between">
-          <h3>Pipeline ({displayed.length})</h3>
-          <button className="btn-secondary" onClick={fetchRoster} disabled={loadingRoster}>
-            {loadingRoster ? 'Refreshing…' : 'Refresh'}
-          </button>
+        <div className="row wrap space-between">
+          <h3>Candidate pipeline ({displayed.length})</h3>
+          <nav className="tabs" style={{ marginBottom: 0 }}>
+            {VIEWS.map((v) => (
+              <button
+                key={v}
+                className={view === v ? 'tab tab-active' : 'tab'}
+                onClick={() => setView(v)}
+              >
+                {v === 'ALL' ? 'All' : prettify(v)} ({counts[v]})
+              </button>
+            ))}
+          </nav>
         </div>
 
-        <nav className="tabs">
-          {VIEWS.map((v) => (
-            <button
-              key={v}
-              className={view === v ? 'tab tab-active' : 'tab'}
-              onClick={() => setView(v)}
-            >
-              {v === 'ALL' ? 'All' : prettify(v)} ({counts[v]})
-            </button>
-          ))}
-        </nav>
-
-        {loadingRoster && <p className="empty">Loading…</p>}
+        {loadingRoster && <p className="empty" style={{ marginTop: 14 }}>Loading pipeline…</p>}
         {!loadingRoster && displayed.length === 0 && (
-          <p className="empty">
-            No {view === 'ALL' ? '' : `${prettify(view).toLowerCase()} `}candidates yet.
+          <p className="empty" style={{ marginTop: 14 }}>
+            No matching {view === 'ALL' ? '' : `${prettify(view).toLowerCase()} `}candidates yet.
           </p>
         )}
 
-        <div className="candidate-list">
+        {!loadingRoster && displayed.length > 0 && layoutMode === 'kanban' && (
+          <div className="od-hr-kanban">
+            {STAGE_ORDER.map((stage) => {
+              const stageCards = displayed.filter((c) => c.stage === stage)
+              const accent =
+                stage === 'HIRED' || stage === 'OFFER'
+                  ? '#01C2A8'
+                  : stage === 'TECHNICAL' || stage === 'SYSTEM_DESIGN'
+                    ? '#714B67'
+                    : stage === 'SCREENING' || stage === 'HIRING_MANAGER'
+                      ? '#2EB8FA'
+                      : '#6B7280'
+              return (
+                <div key={stage} className="od-hr-kcol">
+                  <div className="od-hr-khead" style={{ borderTopColor: accent }}>
+                    <span className="od-kanban-title">
+                      <span className="od-k-dot" style={{ background: accent }} />
+                      {prettify(stage)}
+                    </span>
+                    <span className="od-k-count">{stageCards.length}</span>
+                  </div>
+                  <div className="od-hr-klist">
+                    {stageCards.map((c) => {
+                      const ini = c.fullName.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
+                      const pct = Math.min(100, Math.round((c.completedRounds / Math.max(1, c.minRoundsForHire)) * 100))
+                      return (
+                        <article key={c.id} className="od-hr-kcard">
+                          <div className="od-hr-kcard-top">
+                            <span className="od-avatar od-av-plum od-av-sm">{ini}</span>
+                            <div className="od-hr-kname">
+                              <strong>{c.fullName}</strong>
+                              <span>{c.targetRole || `${c.yearsExperience}y exp`}</span>
+                            </div>
+                          </div>
+                          <div className="od-hr-kskills">
+                            {c.skills.slice(0, 3).map((s) => (
+                              <span key={s} className="tag">{s}</span>
+                            ))}
+                            {c.skills.length > 3 && <span className="tag">+{c.skills.length - 3}</span>}
+                          </div>
+                          <div className="od-hr-kprogress">
+                            <div className="od-meter" style={{ marginBottom: 4 }}>
+                              <div className="od-meter-fill" style={{ width: `${pct}%`, background: c.eligibleForHire || c.status === 'HIRED' ? '#01C2A8' : '#714B67' }} />
+                            </div>
+                            <span className="small muted">
+                              {c.status === 'HIRED'
+                                ? '✓ Hired'
+                                : c.eligibleForHire
+                                  ? `Ready for hire (${c.completedRounds}/${c.minRoundsForHire})`
+                                  : `${c.completedRounds}/${c.minRoundsForHire} rounds`}
+                            </span>
+                          </div>
+                          {c.status === 'ACTIVE' && (
+                            <div className="od-hr-kactions">
+                              <select
+                                value={c.stage}
+                                disabled={updatingStatusId === c.id}
+                                aria-label={`Move stage for ${c.fullName}`}
+                                onChange={(e) => moveStage(c, e.target.value)}
+                              >
+                                {STAGE_ORDER.filter((s) => s !== 'HIRED').map((s) => (
+                                  <option key={s} value={s}>{prettify(s)}</option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="btn-secondary od-kbtn"
+                                onClick={() => summarize(c)}
+                                disabled={summarizing === c.id}
+                                title="Generate AI hiring committee summary"
+                              >
+                                {summarizing === c.id ? '…' : 'AI'}
+                              </button>
+                              {c.eligibleForHire && (
+                                <button
+                                  type="button"
+                                  className="btn-primary od-kbtn"
+                                  onClick={() => setHiring(c)}
+                                >
+                                  Hire
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {summaries[c.id] && (
+                            <div className="ai-note" style={{ marginTop: 8 }}>
+                              <strong className="small">{prettify(summaries[c.id].consensusRecommendation)}</strong>
+                              <p className="small">{summaries[c.id].narrative}</p>
+                            </div>
+                          )}
+                        </article>
+                      )
+                    })}
+                    {stageCards.length === 0 && (
+                      <div className="od-k-empty">No candidates</div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {!loadingRoster && displayed.length > 0 && layoutMode === 'list' && (
+        <div className="candidate-list" style={{ marginTop: 14 }}>
           {displayed.map((candidate) => {
             const summary = summaries[candidate.id]
             const stageIndex = STAGE_ORDER.indexOf(candidate.stage as (typeof STAGE_ORDER)[number])
@@ -391,6 +594,7 @@ export function CandidatesTab({ onChanged }: Props) {
             )
           })}
         </div>
+        )}
       </section>
 
       <ConfirmDialog

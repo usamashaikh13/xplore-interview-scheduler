@@ -73,6 +73,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  pingHealth: async () => {
+    const res = await fetch(apiUrl('/actuator/health'), { method: 'GET' })
+    return res.ok
+  },
   me: () => request<User>('/api/v1/auth/me'),
   interviewers: () => request<User[]>('/api/v1/auth/interviewers'),
 

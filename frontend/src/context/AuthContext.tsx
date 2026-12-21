@@ -5,7 +5,8 @@ import type { User } from '../types'
 interface AuthState {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<User>
+  register: (payload: Record<string, unknown>) => Promise<User>
   logout: () => void
   refresh: () => Promise<void>
 }
@@ -41,6 +42,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await api.login(email, password)
     setToken(res.accessToken)
     setUser(res.user)
+    return res.user
+  }
+
+  const register = async (payload: Record<string, unknown>) => {
+    const res = await api.register(payload)
+    setToken(res.accessToken)
+    setUser(res.user)
+    return res.user
   }
 
   const logout = () => {
@@ -49,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   )
