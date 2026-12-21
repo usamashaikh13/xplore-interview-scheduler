@@ -42,6 +42,9 @@ public class SlotService {
             throw new BusinessRuleException("Only interviewers can publish slots");
         }
 
+        if (request.getStartTime().isBefore(Instant.now().minus(Duration.ofMinutes(5)))) {
+            throw new BusinessRuleException("Slot start time cannot be in the past");
+        }
         Duration duration = Duration.between(request.getStartTime(), request.getEndTime());
         if (duration.compareTo(MIN_DURATION) < 0 || duration.compareTo(MAX_DURATION) > 0) {
             throw new BusinessRuleException("Slot duration must be between 15 minutes and 4 hours");

@@ -78,7 +78,8 @@ public class FeedbackService {
         }
 
         Candidate candidate = interview.getCandidate();
-        if (request.getRecommendation() == Recommendation.STRONG_NO_HIRE) {
+        if (request.getRecommendation() == Recommendation.STRONG_NO_HIRE
+                && candidate.getStatus() != CandidateStatus.HIRED) {
             candidate.setStage(CandidateStage.REJECTED);
             candidate.setStatus(CandidateStatus.REJECTED);
         } else if (interview.getRound() == InterviewRound.HR_ROUND

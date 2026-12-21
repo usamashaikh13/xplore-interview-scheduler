@@ -30,4 +30,11 @@ public interface InterviewFeedbackRepository extends JpaRepository<InterviewFeed
 
     @Query("SELECT COUNT(f) FROM InterviewFeedback f WHERE f.interviewer.id = :interviewerId")
     long countByInterviewer(@Param("interviewerId") UUID interviewerId);
+
+    @Query("""
+            SELECT f.interview.candidate.id, COUNT(f)
+            FROM InterviewFeedback f
+            GROUP BY f.interview.candidate.id
+            """)
+    List<Object[]> countByCandidateGrouped();
 }

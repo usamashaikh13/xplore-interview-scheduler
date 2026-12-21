@@ -2,6 +2,7 @@ package com.xplore.service;
 
 import com.xplore.config.XploreTopics;
 import com.xplore.domain.Candidate;
+import com.xplore.domain.CandidateStatus;
 import com.xplore.domain.WaitlistEntry;
 import com.xplore.dto.WaitlistDtos.*;
 import com.xplore.exception.BusinessRuleException;
@@ -32,6 +33,9 @@ public class WaitlistService {
     @Transactional
     public WaitlistResponse add(UserPrincipal principal, AddWaitlistRequest request) {
         Candidate candidate = candidateService.getEntity(request.getCandidateId());
+        if (candidate.getStatus() != CandidateStatus.ACTIVE) {
+            throw new BusinessRuleException("Only active candidates can be added to the waitlist");
+        }
         if (!request.getWindowEnd().isAfter(request.getWindowStart())) {
             throw new IllegalArgumentException("windowEnd must be after windowStart");
         }

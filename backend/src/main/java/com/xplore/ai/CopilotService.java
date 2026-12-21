@@ -10,6 +10,7 @@ import com.xplore.dto.SlotDtos.MatchedSlotResponse;
 import com.xplore.exception.ResourceNotFoundException;
 import com.xplore.repository.UserRepository;
 import com.xplore.security.UserPrincipal;
+import com.xplore.service.AuditService;
 import com.xplore.service.CandidateService;
 import com.xplore.service.InterviewService;
 import com.xplore.service.Mapper;
@@ -34,6 +35,7 @@ public class CopilotService {
     private final InterviewService interviewService;
     private final CandidateService candidateService;
     private final UserRepository userRepository;
+    private final AuditService audit;
     private final Mapper mapper;
 
     @Transactional
@@ -85,6 +87,8 @@ public class CopilotService {
             var slot = slotService.getSlot(matches.get(0).getSlot().getId());
             var interview = interviewService.book(hr, candidate, slot, intent.round(),
                     "Booked by AI copilot: " + request.getPrompt(), null, null, true);
+            audit.log(principal, "COPILOT_INTERVIEW_SCHEDULED", "Interview", interview.getId(),
+                    "%s with %s via prompt".formatted(candidate.getFullName(), slot.getInterviewer().getFullName()));
             // Same guarded path HR uses — no privileged shortcut for the AI.
             response.setBookedInterview(mapper.toInterviewResponse(interview, false));
             booked = true;

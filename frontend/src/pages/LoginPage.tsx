@@ -12,8 +12,8 @@ type ServerState = 'checking' | 'ready' | 'sleeping'
 const DEMO_USERS = [
   { initials: 'HR', tone: 'plum', name: 'HR Coordinator', email: 'hr@xplore.com', meta: 'Full dispatch, Kanban & analytics' },
   { initials: 'AC', tone: 'mint', name: 'Alice Chen', email: 'alice@xplore.com', meta: 'Staff Eng · java, kafka, spring' },
-  { initials: 'BK', tone: 'blue', name: 'Bob Kim', email: 'bob@xplore.com', meta: 'Frontend · react, typescript' },
-  { initials: 'CR', tone: 'amber', name: 'Carol Reyes', email: 'carol@xplore.com', meta: 'ML Eng · python, ml' },
+  { initials: 'BP', tone: 'blue', name: 'Bob Patel', email: 'bob@xplore.com', meta: 'Frontend · react, typescript, nodejs' },
+  { initials: 'CD', tone: 'amber', name: 'Carol Diaz', email: 'carol@xplore.com', meta: 'Data · java, python, ml' },
   { initials: 'DK', tone: 'coral', name: 'Dana Kapoor', email: 'dana@xplore.com', meta: 'People Ops · screening & culture' },
 ]
 
@@ -199,6 +199,7 @@ export default function LoginPage() {
                   setMode('register')
                   setError('')
                   if (email === 'hr@xplore.com') setEmail('')
+                  if (password === 'Password123!') setPassword('')
                 }}
               >
                 Create account

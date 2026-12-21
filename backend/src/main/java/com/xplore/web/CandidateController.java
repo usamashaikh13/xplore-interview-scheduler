@@ -1,6 +1,8 @@
 package com.xplore.web;
 
+import com.xplore.domain.CandidateStage;
 import com.xplore.dto.CandidateDtos.*;
+import com.xplore.security.UserPrincipal;
 import com.xplore.service.CandidateService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -8,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -25,14 +28,25 @@ public class CandidateController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('HR','ADMIN')")
-    public CandidateResponse create(@Valid @RequestBody CreateCandidateRequest request) {
-        return candidateService.create(request);
+    public CandidateResponse create(@AuthenticationPrincipal UserPrincipal principal,
+                                    @Valid @RequestBody CreateCandidateRequest request) {
+        return candidateService.create(principal, request);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('HR','ADMIN')")
-    public CandidateResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateCandidateRequest request) {
-        return candidateService.update(id, request);
+    public CandidateResponse update(@AuthenticationPrincipal UserPrincipal principal,
+                                    @PathVariable UUID id,
+                                    @Valid @RequestBody UpdateCandidateRequest request) {
+        return candidateService.update(principal, id, request);
+    }
+
+    @PatchMapping("/{id}/stage")
+    @PreAuthorize("hasAnyRole('HR','ADMIN')")
+    public CandidateResponse moveStage(@AuthenticationPrincipal UserPrincipal principal,
+                                       @PathVariable UUID id,
+                                       @RequestParam CandidateStage stage) {
+        return candidateService.moveStage(principal, id, stage);
     }
 
     @GetMapping("/{id}")

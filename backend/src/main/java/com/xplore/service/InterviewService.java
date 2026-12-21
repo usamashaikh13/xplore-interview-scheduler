@@ -201,6 +201,12 @@ public class InterviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Interview not found: " + interviewId));
 
         InterviewStatus previous = interview.getStatus();
+        if (previous == InterviewStatus.CANCELLED && request.getStatus() != InterviewStatus.CANCELLED) {
+            throw new BusinessRuleException("A cancelled interview cannot be reopened — book a new slot instead");
+        }
+        if (previous == InterviewStatus.COMPLETED && request.getStatus() == InterviewStatus.SCHEDULED) {
+            throw new BusinessRuleException("A completed interview cannot move back to scheduled");
+        }
         interview.setStatus(request.getStatus());
         if (request.getNotes() != null) {
             interview.setNotes(request.getNotes());
@@ -260,8 +266,12 @@ public class InterviewService {
         if (interviewRepository.existsByActiveSlotId(newSlot.getId())) {
             throw new BusinessRuleException("Target slot is already booked");
         }
-        if (interviewRepository.hasOverlappingScheduledInterview(
-                interview.getCandidate().getId(), newSlot.getStartTime(), newSlot.getEndTime())) {
+        if (!SlotService.eligibleForRound(newSlot.getInterviewer(), interview.getRound())) {
+            throw new BusinessRuleException(
+                    "Target interviewer is not on the panel for " + interview.getRound().name().replace('_', ' '));
+        }
+        if (interviewRepository.hasOtherOverlappingScheduledInterview(
+                interview.getCandidate().getId(), interview.getId(), newSlot.getStartTime(), newSlot.getEndTime())) {
             throw new BusinessRuleException("Candidate has another interview overlapping the new time");
         }
 

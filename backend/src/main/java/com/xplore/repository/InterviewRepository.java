@@ -32,6 +32,19 @@ public interface InterviewRepository extends JpaRepository<Interview, UUID> {
                                              @Param("startTime") java.time.Instant startTime,
                                              @Param("endTime") java.time.Instant endTime);
 
+    @Query("""
+            SELECT COUNT(i) > 0 FROM Interview i
+            WHERE i.candidate.id = :candidateId
+              AND i.id <> :excludeInterviewId
+              AND i.status = com.xplore.domain.InterviewStatus.SCHEDULED
+              AND i.slot.startTime < :endTime
+              AND i.slot.endTime > :startTime
+            """)
+    boolean hasOtherOverlappingScheduledInterview(@Param("candidateId") UUID candidateId,
+                                                  @Param("excludeInterviewId") UUID excludeInterviewId,
+                                                  @Param("startTime") java.time.Instant startTime,
+                                                  @Param("endTime") java.time.Instant endTime);
+
     List<Interview> findByStatus(InterviewStatus status);
 
     Optional<Interview> findByIdempotencyKey(String idempotencyKey);
