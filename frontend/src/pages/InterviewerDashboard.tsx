@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { StripItem } from '../components/StripItem'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
+import { ChatDrawer } from '../features/chat/ChatDrawer'
 import type { Feedback, GeneratedQuestions, Interview, Recommendation, Slot } from '../types'
 import { fmtTimeRange, prettify, toLocalInputValue } from '../utils/format'
 
@@ -473,6 +474,7 @@ export default function InterviewerDashboard() {
         )}
       </ConfirmDialog>
       </div>
+      <ChatDrawer onMutated={load} />
     </div>
   )
 }

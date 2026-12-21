@@ -30,7 +30,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
-  const res = await fetch(apiUrl(path), { ...options, headers })
+  const res = await fetch(apiUrl(path), { ...options, headers, credentials: 'include' })
   if (!res.ok) {
     if (res.status === 401 && path !== '/api/v1/auth/login' && path !== '/api/v1/auth/register') {
       setToken(null)
@@ -77,6 +77,36 @@ export const api = {
     const res = await fetch(apiUrl('/actuator/health'), { method: 'GET' })
     return res.ok
   },
+  logout: () => request<void>('/api/v1/auth/logout', { method: 'POST' }),
+  createInvitation: (payload: Record<string, unknown>) =>
+    request<{ id: string; email: string; role: string; inviteToken: string; expiresInHours: number }>('/api/v1/invitations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  chatListConversations: () =>
+    request<Array<{ id: string; title: string; updated_at: string }>>('/api/v1/chat/conversations'),
+  chatGetConversation: (id: string) =>
+    request<{
+      conversation: { id: string; title: string }
+      messages: Array<{ id: string; sender: 'user' | 'assistant'; content: string; created_at: string }>
+      proposals: Array<{ id: string; action_type: string; summary: string; status: string; params_json: Record<string, unknown> }>
+    }>(`/api/v1/chat/conversations/${id}`),
+  chatDeleteConversation: (id: string) =>
+    request<void>(`/api/v1/chat/conversations/${id}`, { method: 'DELETE' }),
+  chatSendMessage: (message: string, conversationId?: string, timezone?: string) =>
+    request<{
+      conversationId: string
+      reply: string
+      sources: Array<{ label: string; detail: string }>
+      proposal: { id: string; actionType: string; summary: string; status: string; params: Record<string, unknown> } | null
+    }>('/api/v1/chat/messages', {
+      method: 'POST',
+      body: JSON.stringify({ message, conversationId, timezone }),
+    }),
+  chatResolveProposal: (id: string, decision: 'confirm' | 'cancel') =>
+    request<{ status: string; summary: string; replayed?: boolean }>(`/api/v1/chat/proposals/${id}/${decision}`, {
+      method: 'POST',
+    }),
   me: () => request<User>('/api/v1/auth/me'),
   interviewers: () => request<User[]>('/api/v1/auth/interviewers'),
 

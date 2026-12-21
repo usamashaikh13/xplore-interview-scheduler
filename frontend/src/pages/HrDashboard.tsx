@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { StripItem } from '../components/StripItem'
 import { useToast } from '../components/Toast'
+import { ChatDrawer } from '../features/chat/ChatDrawer'
 import type {
   AiStatus, AuditEntry, Candidate, Dashboard, Interview, OutboxEventView, Slot, WaitlistEntry,
 } from '../types'
@@ -226,6 +227,7 @@ export default function HrDashboard() {
           {tab === 'events' && <EventsTab events={events} audit={audit} onRefresh={loadEvents} />}
         </main>
       </div>
+      <ChatDrawer onMutated={refreshAll} />
     </div>
   )
 }
