@@ -6,12 +6,15 @@ declare global {
 }
 
 function createPool(): Pool {
-  const connectionString = process.env.DATABASE_URL
-  if (!connectionString) {
+  const rawUrl = process.env.DATABASE_URL
+  if (!rawUrl) {
     throw new Error('DATABASE_URL environment variable is not configured')
   }
+  // Strip sslmode from URL so pg honors ssl.rejectUnauthorized = false with Supabase pooler
+  const parsed = new URL(rawUrl)
+  parsed.searchParams.delete('sslmode')
   return new Pool({
-    connectionString,
+    connectionString: parsed.toString(),
     ssl: { rejectUnauthorized: false },
     max: 5,
     idleTimeoutMillis: 20_000,
