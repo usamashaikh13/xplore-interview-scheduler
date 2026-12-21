@@ -1,5 +1,12 @@
 {
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
-    { "source": "/((?!assets/).*)", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/actuator/health", "destination": "/api/index" },
+    { "source": "/((?!assets/|api/|actuator/).*)", "destination": "/index.html" }
   ]
 }
