@@ -164,7 +164,7 @@ export default function LoginPage() {
                 ? 'API online'
                 : serverState === 'checking'
                   ? 'Checking API…'
-                  : 'Waking free-tier API…'}
+                  : 'Connecting to API…'}
             </span>
             <Link to="/" className="od-signin-link">
               ← Back home
@@ -320,9 +320,7 @@ export default function LoginPage() {
 
               {busy && elapsed >= WAKE_THRESHOLD_SECONDS && (
                 <p className="wake-note">
-                  The free-tier API sleeps when idle and takes ~45–90s to spin up on the first
-                  request ({elapsed}s elapsed). Hang tight — once awake, requests respond in under
-                  a second.
+                  Connecting to the database ({elapsed}s elapsed). Hang tight…
                 </p>
               )}
               {error && <p className="error-banner">{error}</p>}

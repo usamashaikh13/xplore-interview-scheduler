@@ -10,14 +10,19 @@ function createPool(): Pool {
   if (!rawUrl) {
     throw new Error('DATABASE_URL environment variable is not configured')
   }
-  // Strip sslmode from URL so pg honors ssl.rejectUnauthorized = false with Supabase pooler
+  // Strip sslmode from URL so pg honors ssl.rejectUnauthorized = false with Supabase pooler,
+  // and switch Supabase Session pooler (5432, max 15) to Transaction pooler (6543) for serverless.
   const parsed = new URL(rawUrl)
   parsed.searchParams.delete('sslmode')
+  if (parsed.hostname.endsWith('.pooler.supabase.com') && (!parsed.port || parsed.port === '5432')) {
+    parsed.port = '6543'
+  }
   return new Pool({
     connectionString: parsed.toString(),
     ssl: { rejectUnauthorized: false },
-    max: 5,
-    idleTimeoutMillis: 20_000,
+    max: 1,
+    allowExitOnIdle: true,
+    idleTimeoutMillis: 5_000,
     connectionTimeoutMillis: 10_000,
   })
 }
