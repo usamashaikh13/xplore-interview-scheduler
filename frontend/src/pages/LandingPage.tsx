@@ -5,6 +5,12 @@ import { useAuth } from '../context/AuthContext'
 type RoundKey = 'screening' | 'technical' | 'system'
 type PillarKey = 'matching' | 'waitlist' | 'copilot' | 'scorecards'
 
+const HERO_PHRASES = [
+  'zero calendar chaos.',
+  'one-click backfills.',
+  'skill-graph precision.',
+]
+
 const ROUND_DEMOS: Record<
   RoundKey,
   {
@@ -176,9 +182,13 @@ export default function LandingPage() {
   const { user } = useAuth()
   const [activeRound, setActiveRound] = useState<RoundKey>('technical')
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(0)
+  const [simState, setSimState] = useState<'idle' | 'locking' | 'booked'>('idle')
   const [activePillar, setActivePillar] = useState<PillarKey>('matching')
   const [openFaq, setOpenFaq] = useState<number | null>(0)
+  const [phraseIdx, setPhraseIdx] = useState<number>(0)
+
   const boardRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
 
   const demo = ROUND_DEMOS[activeRound]
   const pillar = PILLARS.find((p) => p.key === activePillar) ?? PILLARS[0]
@@ -186,17 +196,31 @@ export default function LandingPage() {
 
   useEffect(() => {
     setSelectedSlotIdx(0)
+    setSimState('idle')
   }, [activeRound])
 
+  // Kinetic headline phrase cycler
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setPhraseIdx((i) => (i + 1) % HERO_PHRASES.length)
+    }, 3000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  // Scroll progress & parallax CSS variable
   useEffect(() => {
     let rafId = 0
     const onScroll = () => {
       if (rafId) return
       rafId = window.requestAnimationFrame(() => {
-        document.documentElement.style.setProperty('--scroll-y', String(window.scrollY))
+        const y = window.scrollY
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+        document.documentElement.style.setProperty('--scroll-y', String(y))
+        document.documentElement.style.setProperty('--scroll-pct', `${Math.min(100, (y / max) * 100).toFixed(2)}%`)
         rafId = 0
       })
     }
+    onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
@@ -204,29 +228,109 @@ export default function LandingPage() {
     }
   }, [])
 
-  const handleBoardMove = (e: MouseEvent<HTMLDivElement>) => {
-    const el = boardRef.current
-    if (!el || window.innerWidth < 900) return
-    const rect = el.getBoundingClientRect()
-    const px = (e.clientX - rect.left) / rect.width
-    const py = (e.clientY - rect.top) / rect.height
-    const rx = ((0.5 - py) * 10).toFixed(2)
-    const ry = ((px - 0.5) * 12).toFixed(2)
-    el.style.setProperty('--rx', `${rx}deg`)
-    el.style.setProperty('--ry', `${ry}deg`)
-    el.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`)
-    el.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`)
-  }
+  // Interactive 60fps Skill-Constellation Canvas in Hero
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
 
-  const handleBoardLeave = () => {
-    const el = boardRef.current
-    if (!el) return
-    el.style.setProperty('--rx', '0deg')
-    el.style.setProperty('--ry', '0deg')
-    el.style.setProperty('--gx', '50%')
-    el.style.setProperty('--gy', '50%')
-  }
+    let width = (canvas.width = canvas.offsetWidth)
+    let height = (canvas.height = canvas.offsetHeight)
+    const mouse = { x: -9999, y: -9999 }
 
+    const count = width < 768 ? 26 : 52
+    const nodes = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: (Math.random() - 0.5) * 0.45,
+      r: 1.4 + Math.random() * 1.8,
+    }))
+
+    const onResize = () => {
+      if (!canvas) return
+      width = canvas.width = canvas.offsetWidth
+      height = canvas.height = canvas.offsetHeight
+    }
+    const onMove = (e: globalThis.MouseEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      mouse.x = e.clientX - rect.left
+      mouse.y = e.clientY - rect.top
+    }
+    const onLeave = () => {
+      mouse.x = -9999
+      mouse.y = -9999
+    }
+
+    window.addEventListener('resize', onResize)
+    window.addEventListener('mousemove', onMove, { passive: true })
+    window.addEventListener('mouseleave', onLeave)
+
+    let animId = 0
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height)
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i]
+        if (!reduced) {
+          n.x += n.vx
+          n.y += n.vy
+          if (n.x < 0 || n.x > width) n.vx *= -1
+          if (n.y < 0 || n.y > height) n.vy *= -1
+
+          const dxm = n.x - mouse.x
+          const dym = n.y - mouse.y
+          const distM = Math.hypot(dxm, dym)
+          if (distM < 130 && distM > 0) {
+            n.x += (dxm / distM) * 0.9
+            n.y += (dym / distM) * 0.9
+          }
+        }
+
+        ctx.beginPath()
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.55)'
+        ctx.fill()
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const m = nodes[j]
+          const dist = Math.hypot(n.x - m.x, n.y - m.y)
+          if (dist < 135) {
+            ctx.beginPath()
+            ctx.moveTo(n.x, n.y)
+            ctx.lineTo(m.x, m.y)
+            ctx.strokeStyle = `rgba(52, 211, 153, ${(1 - dist / 135) * 0.18})`
+            ctx.lineWidth = 1
+            ctx.stroke()
+          }
+        }
+
+        const distCursor = Math.hypot(n.x - mouse.x, n.y - mouse.y)
+        if (distCursor < 170) {
+          ctx.beginPath()
+          ctx.moveTo(n.x, n.y)
+          ctx.lineTo(mouse.x, mouse.y)
+          ctx.strokeStyle = `rgba(212, 255, 82, ${(1 - distCursor / 170) * 0.35})`
+          ctx.lineWidth = 1
+          ctx.stroke()
+        }
+      }
+      if (!reduced) {
+        animId = window.requestAnimationFrame(draw)
+      }
+    }
+
+    draw()
+    return () => {
+      window.cancelAnimationFrame(animId)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseleave', onLeave)
+    }
+  }, [])
+
+  // IntersectionObserver scroll-reveal
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>('.ed-reveal'))
     if (!('IntersectionObserver' in window)) {
@@ -248,17 +352,50 @@ export default function LandingPage() {
     return () => io.disconnect()
   }, [])
 
+  const handleBoardMove = (e: MouseEvent<HTMLDivElement>) => {
+    const el = boardRef.current
+    if (!el || window.innerWidth < 900) return
+    const rect = el.getBoundingClientRect()
+    const px = (e.clientX - rect.left) / rect.width
+    const py = (e.clientY - rect.top) / rect.height
+    const rx = ((0.5 - py) * 14).toFixed(2)
+    const ry = ((px - 0.5) * 16).toFixed(2)
+    el.style.setProperty('--rx', `${rx}deg`)
+    el.style.setProperty('--ry', `${ry}deg`)
+    el.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`)
+    el.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`)
+  }
+
+  const handleBoardLeave = () => {
+    const el = boardRef.current
+    if (!el) return
+    el.style.setProperty('--rx', '0deg')
+    el.style.setProperty('--ry', '0deg')
+    el.style.setProperty('--gx', '50%')
+    el.style.setProperty('--gy', '50%')
+  }
+
+  const simulateBooking = () => {
+    if (simState === 'locking') return
+    setSimState('locking')
+    window.setTimeout(() => {
+      setSimState('booked')
+    }, 650)
+  }
+
   return (
-    <div className="ed">
-      <header className="ed-nav">
+    <div className="aw">
+      <div className="aw-progress" aria-hidden="true" />
+
+      <header className="aw-nav">
         <div className="ed-wrap ed-nav-inner">
-          <Link to="/" className="ed-brand">
-            <span className="ed-brand-mark" aria-hidden="true">X</span>
-            <span className="ed-brand-word">xplore</span>
-            <span className="ed-brand-tag">scheduling</span>
+          <Link to="/" className="aw-brand">
+            <span className="aw-brand-mark" aria-hidden="true">X</span>
+            <span className="aw-brand-word">xplore</span>
+            <span className="aw-brand-tag">scheduling</span>
           </Link>
 
-          <nav className="ed-links">
+          <nav className="aw-links">
             <a href="#platform">Platform</a>
             <a href="#workflow">Workflow</a>
             <a href="#faq">FAQ</a>
@@ -267,7 +404,7 @@ export default function LandingPage() {
 
           <div className="ed-nav-cta">
             {user ? (
-              <Link to={dashboardPath} className="ed-pill-btn ed-pill-solid">
+              <Link to={dashboardPath} className="ed-pill-btn aw-pill-glow">
                 Open console
                 <svg className="ed-arr" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -275,10 +412,10 @@ export default function LandingPage() {
               </Link>
             ) : (
               <>
-                <Link to="/login" className="ed-text-link">
+                <Link to="/login" className="aw-text-link">
                   Sign in
                 </Link>
-                <Link to="/login" className="ed-pill-btn ed-pill-solid">
+                <Link to="/login" className="ed-pill-btn aw-pill-glow">
                   Enter workspace
                 </Link>
               </>
@@ -288,41 +425,56 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="ed-hero">
-          <div className="ed-aurora" aria-hidden="true">
-            <span className="ed-orb ed-orb-1" />
-            <span className="ed-orb ed-orb-2" />
-            <span className="ed-orb ed-orb-3" />
-          </div>
-          <div className="ed-wrap ed-hero-grid">
-            <div className="ed-hero-copy">
-              <p className="ed-kicker ed-in" style={{ animationDelay: '0ms' }}>
-                FOR HIRING COORDINATORS &amp; ENGINEERING PANELS
-              </p>
+        <section className="aw-hero">
+          <canvas ref={canvasRef} className="aw-canvas" aria-hidden="true" />
+          <div className="aw-hero-glow aw-glow-1" aria-hidden="true" />
+          <div className="aw-hero-glow aw-glow-2" aria-hidden="true" />
+
+          <div className="ed-wrap aw-hero-grid">
+            <div className="aw-hero-copy">
+              <div className="aw-eyebrow ed-in" style={{ animationDelay: '0ms' }}>
+                <span className="aw-pulse" />
+                <span>EVENT-DRIVEN INTERVIEW ORCHESTRATION</span>
+              </div>
+
               <h1 className="ed-in" style={{ animationDelay: '80ms' }}>
-                Interview loops,
+                Hire faster with
                 <br />
-                <span>scheduled with precision.</span>
+                <span key={phraseIdx} className="aw-kinetic-phrase">
+                  {HERO_PHRASES[phraseIdx]}
+                </span>
               </h1>
-              <p className="ed-lead ed-in" style={{ animationDelay: '160ms' }}>
-                Route every round by skill graph, lock slots atomically, and backfill cancellations
-                from your waitlist before anyone notices.
+
+              <p className="aw-lead ed-in" style={{ animationDelay: '160ms' }}>
+                Route every interview round by skill graph, lock slots atomically with
+                idempotency keys, and backfill cancellations from your waitlist in milliseconds.
               </p>
+
               <div className="ed-actions ed-in" style={{ animationDelay: '240ms' }}>
-                <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn ed-pill-emerald">
-                  {user ? 'Go to dashboard' : 'Try the live workspace'}
+                <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn aw-pill-glow ed-pill-lg">
+                  {user ? 'Go to dashboard' : 'Launch live workspace'}
                   <svg className="ed-arr" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </Link>
-                <a href="#platform" className="ed-pill-btn ed-pill-ghost">
-                  Explore platform
+                <a href="#platform" className="ed-pill-btn aw-pill-glass ed-pill-lg">
+                  Explore architecture
                 </a>
               </div>
-              <div className="ed-meta-row ed-in" style={{ animationDelay: '320ms' }}>
-                <span>✓ 5 interview rounds</span>
-                <span>✓ Zero double-bookings</span>
-                <span>✓ .ics calendar invites</span>
+
+              <div className="aw-metrics-inline ed-in" style={{ animationDelay: '320ms' }}>
+                <div>
+                  <strong>5</strong>
+                  <span>Interview rounds</span>
+                </div>
+                <div>
+                  <strong>0</strong>
+                  <span>Double-bookings</span>
+                </div>
+                <div>
+                  <strong>100%</strong>
+                  <span>Outbox audited</span>
+                </div>
               </div>
             </div>
 
@@ -330,23 +482,23 @@ export default function LandingPage() {
               ref={boardRef}
               onMouseMove={handleBoardMove}
               onMouseLeave={handleBoardLeave}
-              className="ed-board ed-board-3d ed-in"
+              className="aw-deck ed-in"
               style={{ animationDelay: '180ms' }}
-              aria-label="Interactive round matcher preview"
+              aria-label="Interactive 3D scheduling deck"
             >
-              <div className="ed-board-bar">
-                <span className="ed-mono ed-live-badge">
-                  <span className="ed-live-dot" aria-hidden="true" />
-                  LIVE_DISPATCH
+              <div className="aw-deck-head">
+                <span className="ed-mono aw-deck-live">
+                  <span className="aw-pulse" />
+                  LIVE_DISPATCH · 3D
                 </span>
-                <div className="ed-round-tabs" role="tablist" aria-label="Preview interview round">
+                <div className="aw-rtabs" role="tablist" aria-label="Preview interview round">
                   {(['screening', 'technical', 'system'] as RoundKey[]).map((key) => (
                     <button
                       key={key}
                       type="button"
                       role="tab"
                       aria-selected={activeRound === key}
-                      className={activeRound === key ? 'ed-rtab is-active' : 'ed-rtab'}
+                      className={activeRound === key ? 'aw-rtab is-active' : 'aw-rtab'}
                       onClick={() => setActiveRound(key)}
                     >
                       {ROUND_DEMOS[key].label}
@@ -355,75 +507,103 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div key={activeRound} className="ed-board-body ed-swap">
-                <div className="ed-slot-pair">
+              <div key={activeRound} className="aw-deck-body ed-swap">
+                <div className="aw-pair">
                   <div>
-                    <span className="ed-label">CANDIDATE</span>
+                    <span className="aw-lbl">CANDIDATE</span>
                     <strong>{demo.candidate}</strong>
                     <p>{demo.role}</p>
                   </div>
-                  <div className="ed-arrow" aria-hidden="true">⟶</div>
+                  <div className="aw-pair-arrow" aria-hidden="true">⟶</div>
                   <div>
-                    <span className="ed-label">{demo.panel.toUpperCase()}</span>
+                    <span className="aw-lbl">{demo.panel.toUpperCase()}</span>
                     <strong>{demo.interviewer}</strong>
                     <p>{demo.exp}</p>
                   </div>
                 </div>
 
                 <div>
-                  <span className="ed-label">PICK AN OPEN SLOT (INTERACTIVE)</span>
-                  <div className="ed-slot-picker">
+                  <span className="aw-lbl">SELECT AN AVAILABLE WINDOW</span>
+                  <div className="aw-slots">
                     {demo.slots.map((slotLabel, idx) => (
                       <button
                         key={slotLabel}
                         type="button"
-                        className={selectedSlotIdx === idx ? 'ed-slot-btn is-picked' : 'ed-slot-btn'}
-                        onClick={() => setSelectedSlotIdx(idx)}
+                        className={selectedSlotIdx === idx ? 'aw-slot is-picked' : 'aw-slot'}
+                        onClick={() => {
+                          setSelectedSlotIdx(idx)
+                          setSimState('idle')
+                        }}
                       >
                         <span className="ed-mono">{slotLabel}</span>
-                        <span>{selectedSlotIdx === idx ? 'Selected' : 'Open'}</span>
+                        <small>{selectedSlotIdx === idx ? 'Selected' : 'Open'}</small>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="ed-skill-strip">
+                <div className="aw-skills">
                   {demo.skills.map((s) => (
-                    <span key={s} className="ed-skill">{s}</span>
+                    <span key={s} className="aw-skill">{s}</span>
                   ))}
                 </div>
 
-                <p className="ed-fit-note">{demo.fitNote}</p>
+                <div className="aw-sim-row">
+                  <p className="aw-fit">{demo.fitNote}</p>
+                  <button
+                    type="button"
+                    className={`aw-sim-btn ${simState}`}
+                    onClick={simulateBooking}
+                  >
+                    {simState === 'idle'
+                      ? 'Simulate lock →'
+                      : simState === 'locking'
+                        ? 'Locking…'
+                        : '✓ Locked & .ics ready'}
+                  </button>
+                </div>
               </div>
 
-              <div className="ed-board-foot">
-                <span className="ed-mono">{demo.event} · {demo.slots[selectedSlotIdx]}</span>
-                <span className="ed-mono">0 CONFLICTS</span>
+              <div className="aw-deck-foot">
+                <span className="ed-mono">
+                  {simState === 'booked'
+                    ? `CONFIRMED · ${demo.interviewer} @ ${demo.slots[selectedSlotIdx]}`
+                    : `${demo.event} · ${demo.slots[selectedSlotIdx]}`}
+                </span>
+                <span className="ed-mono aw-ok-text">0 CONFLICTS</span>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="ed-proof">
-          <div className="ed-wrap ed-proof-grid ed-reveal">
-            <div className="ed-proof-item">
-              <strong>5 Rounds</strong>
-              <span>Screening, Technical, System Design, HM &amp; HR</span>
-            </div>
-            <div className="ed-proof-item">
-              <strong>1:1 Atomic Lock</strong>
-              <span>Idempotent booking prevents double-booked interviewers</span>
-            </div>
-            <div className="ed-proof-item">
-              <strong>Instant Backfill</strong>
-              <span>Waitlisted candidates claim cancelled slots automatically</span>
-            </div>
-            <div className="ed-proof-item">
-              <strong>Full Outbox</strong>
-              <span>Every booking, reschedule &amp; scorecard is audit-logged</span>
-            </div>
+        <div className="aw-marquee" aria-hidden="true">
+          <div className="aw-marquee-track">
+            <span>SKILL-GRAPH ROUTING</span>
+            <span>◆</span>
+            <span>ZERO DOUBLE-BOOKINGS</span>
+            <span>◆</span>
+            <span>ATOMIC WAITLIST BACKFILL</span>
+            <span>◆</span>
+            <span>RFC-5545 .ICS INVITES</span>
+            <span>◆</span>
+            <span>STRUCTURED SCORECARDS</span>
+            <span>◆</span>
+            <span>AI COPILOT DISPATCH</span>
+            <span>◆</span>
+            <span>SKILL-GRAPH ROUTING</span>
+            <span>◆</span>
+            <span>ZERO DOUBLE-BOOKINGS</span>
+            <span>◆</span>
+            <span>ATOMIC WAITLIST BACKFILL</span>
+            <span>◆</span>
+            <span>RFC-5545 .ICS INVITES</span>
+            <span>◆</span>
+            <span>STRUCTURED SCORECARDS</span>
+            <span>◆</span>
+            <span>AI COPILOT DISPATCH</span>
+            <span>◆</span>
           </div>
-        </section>
+        </div>
 
         <section id="platform" className="ed-bento-sec">
           <div className="ed-wrap">
@@ -562,7 +742,7 @@ export default function LandingPage() {
                 <span className="ed-mono">pw: Password123!</span>
               </div>
             </div>
-            <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn ed-pill-emerald ed-pill-xl">
+            <Link to={user ? dashboardPath : '/login'} className="ed-pill-btn aw-pill-glow ed-pill-xl">
               {user ? 'Open workspace' : 'Sign in to Xplore'}
               <svg className="ed-arr" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M3.5 8h9m0 0L9 4.5M12.5 8L9 11.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
