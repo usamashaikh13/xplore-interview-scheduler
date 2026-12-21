@@ -17,6 +17,21 @@
   --warn: #D97706;
   --bad: #E04F5F;
   --radius: 10px;
+
+  /* Global Odoo editorial tokens so /login, /hr, /interviewer share them */
+  --od-plum: #714B67;
+  --od-plum-dark: #5D3C54;
+  --od-plum-soft: #F3EDF1;
+  --od-mint: #01C2A8;
+  --od-mint-soft: #E6FAF7;
+  --od-coral: #FF6F6F;
+  --od-blue: #2EB8FA;
+  --od-amber: #FBB945;
+  --od-bg-gray: #F5F6F8;
+  --od-ink: #111827;
+  --od-body: #374151;
+  --od-muted: #6B7280;
+  --od-line: #E5E7EB;
 }
 
 * {
@@ -1684,9 +1699,9 @@ button:active:not(:disabled) { transform: translateY(0); }
 }
 
 .tab-active {
-  background: #FFFFFF;
-  color: #0A0A0A;
-  box-shadow: 0 2px 8px rgba(21, 24, 29, 0.08);
+  background: #714B67;
+  color: #FFFFFF;
+  box-shadow: 0 2px 10px rgba(113, 75, 103, 0.28);
 }
 
 .grid-4 select,
@@ -4595,6 +4610,7 @@ button:active:not(:disabled) { transform: translateY(0); }
   background: #F5F6F8;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 .od-server-pill {
@@ -4654,6 +4670,7 @@ button:active:not(:disabled) { transform: translateY(0); }
 }
 
 .od-auth-card {
+  min-width: 0;
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
   border-radius: 14px;
@@ -4741,6 +4758,7 @@ button:active:not(:disabled) { transform: translateY(0); }
 }
 
 .od-demo-panel {
+  min-width: 0;
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
   border-top: 4px solid #714B67;
@@ -4786,6 +4804,7 @@ button:active:not(:disabled) { transform: translateY(0); }
 
 .od-demo-item {
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -5155,7 +5174,8 @@ button:active:not(:disabled) { transform: translateY(0); }
   .od-app-topbar-inner { padding: 0 12px; gap: 8px; }
   .od-module-chip, .pill-ai { display: none; }
   .od-auth-row-2 { grid-template-columns: 1fr; }
-  .od-auth-card, .od-demo-panel { padding: 20px; }
+  .od-auth-card, .od-demo-panel { padding: 18px; }
+  .od-demo-panel-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .od-search-input { width: 100%; }
   .od-server-pill { display: none; }
 }
