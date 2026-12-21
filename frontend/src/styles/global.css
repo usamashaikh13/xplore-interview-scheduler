@@ -3468,6 +3468,8 @@ button:active:not(:disabled) { transform: translateY(0); }
 .od-section { padding: 84px 0; }
 
 .od-sec-head {
+  position: relative;
+  z-index: 2;
   text-align: center;
   margin-bottom: 44px;
 }
@@ -3571,6 +3573,7 @@ button:active:not(:disabled) { transform: translateY(0); }
 /* 4. Kanban Pipeline over soft circle */
 .od-circle-stage {
   position: relative;
+  z-index: 1;
   display: flex;
   justify-content: center;
   padding: 20px 0;
@@ -3578,19 +3581,20 @@ button:active:not(:disabled) { transform: translateY(0); }
 
 .od-shape-circle {
   position: absolute;
-  width: 540px;
-  height: 540px;
+  width: 420px;
+  height: 420px;
   border-radius: 50%;
   background: var(--od-bg-gray);
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 0;
+  pointer-events: none;
 }
 
 .od-circle-sm {
-  width: 400px;
-  height: 400px;
+  width: 340px;
+  height: 340px;
 }
 
 .od-kanban-board {
